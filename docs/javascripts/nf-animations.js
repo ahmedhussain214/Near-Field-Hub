@@ -41,89 +41,139 @@
   }
 
   // ------------------------------------------------------------ demo 1: wavefront curvature
+  // Top panel: a point source radiating circular wavefronts, drawn TO SCALE in units of the
+  // wavelength (one front per lambda). A small array of aperture D sits at distance r; the bold arc
+  // is the exact wavefront across the array, the dashed line is the planar approximation.
+  // Bottom panel: phase deviation across the aperture for the exact, Fresnel and planar models.
   function wavefrontDemo(root) {
-    const state = { f: 28e9, D: 0.5, logr: Math.log10(5), t: 0 };
-    const canvas = el("canvas", { width: 760, height: 320, class: "nf-canvas" });
+    const W = 760, H = 450, DPR = 2;
+    const S = 29;                                   // pixels per wavelength in the top panel
+    const state = { D: 3, r: 4, t: 0 };              // D and r in wavelengths
+    const canvas = el("canvas", { width: W * DPR, height: H * DPR, class: "nf-canvas" });
     const readout = el("div", { class: "nf-readout" });
-
-    const freq = el("select", {}, [["3.5 GHz", 3.5e9], ["28 GHz", 28e9], ["100 GHz", 100e9], ["300 GHz", 300e9]]
-      .map(([t, v]) => { const o = el("option", { value: v }, [t]); if (v === 28e9) o.selected = true; return o; }));
-    freq.addEventListener("change", () => { state.f = +freq.value; });
-
-    const sD = slider("Aperture D", 0.05, 2, 0.01, state.D, (v, o) => { state.D = v; o.textContent = fmt(v, "m"); });
-    const sR = slider("Distance r", -0.3, 3, 0.01, state.logr, (v, o) => { state.logr = v; o.textContent = fmt(10 ** v, "m"); });
-    sD.out.textContent = fmt(state.D, "m"); sR.out.textContent = fmt(10 ** state.logr, "m");
-
+    const sD = slider("Aperture D", 1.5, 3.4, 0.05, state.D, (v, o) => { state.D = v; o.textContent = fmt(v) + " λ"; });
+    const sR = slider("Distance r", 0.6, 23.5, 0.05, state.r, (v, o) => { state.r = v; o.textContent = fmt(v) + " λ"; });
+    sD.out.textContent = fmt(state.D) + " λ"; sR.out.textContent = fmt(state.r) + " λ";
     root.append(
-      el("div", { class: "nf-controls" }, [el("label", { class: "nf-ctrl" }, [el("span", {}, ["Carrier"]), freq]), sD.row, sR.row]),
+      el("div", { class: "nf-controls" }, [sD.row, sR.row]),
       canvas, readout,
-      el("div", { class: "nf-caption" }, ["Point source at broadside, distance r. The vertical axis is the array aperture (to scale); ",
-        "the horizontal axis is stretched: one grid step = one wavelength λ, so you see the wavefront's deviation from a plane in units of λ. ",
-        "Bold curve: one wavefront. Dashed line: what the planar (far-field) model assumes."])
+      el("div", { class: "nf-caption" }, [
+        "Top: a point source radiates spherical waves; one ring per wavelength, drawn to scale. ",
+        "Move the array (distance r) and watch the wavefront across it flatten. ",
+        "Bottom: phase of the arriving wave across the aperture, relative to the array centre."])
     );
-
     const ctx = canvas.getContext("2d");
-    const PX_PER_LAMBDA = 26;
+    ctx.scale(DPR, DPR);
+
+    // layout
+    const TOP = { y0: 24, y1: 244 }, yc = (TOP.y0 + TOP.y1) / 2, xs = 30, XMAX = W - 18;
+    const BOT = { x0: 70, x1: W - 20, y0: 290, y1: 420 };
+    const PMAX = 360;                                // degrees shown on the bottom axis
+    const C_EX = "#3f51b5", C_FR = "#ef6c00", C_PL = "#009688";
+
     function draw() {
-      const W = canvas.width, H = canvas.height;
       const fg = cssVar("--md-default-fg-color", "#222");
-      const acc = cssVar("--md-primary-fg-color", "#3f51b5");
-      const lam = C0 / state.f, D = state.D, r = 10 ** state.logr;
-      const RD = 2 * D * D / lam, RR = lam / 2;
-      const sMax = Math.sqrt(r * r + D * D / 4) - r;         // sagitta at the edge [m]
-      const phaseDeg = 360 * sMax / lam;
-
+      const D = state.D, r = state.r;
+      const h = D * S, xa = xs + r * S, RD = 2 * D * D;
       ctx.clearRect(0, 0, W, H);
-      const x0 = 90, yc = H / 2, half = H * 0.42;             // array at x0, aperture spans 2*half px
-      const yScale = half / (D / 2);
+      ctx.font = "12px sans-serif"; ctx.textBaseline = "middle";
 
-      // wavelength grid
-      ctx.strokeStyle = fg; ctx.globalAlpha = 0.08; ctx.lineWidth = 1;
-      for (let x = x0; x < W; x += PX_PER_LAMBDA) { ctx.beginPath(); ctx.moveTo(x, 10); ctx.lineTo(x, H - 10); ctx.stroke(); }
+      // ---------- top panel
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, TOP.y0, W, TOP.y1 - TOP.y0); ctx.clip();
+      // Rayleigh distance marker (region shading)
+      const xRD = xs + RD * S;
+      ctx.fillStyle = C_PL; ctx.globalAlpha = 0.07;
+      if (xRD < XMAX) ctx.fillRect(xRD, TOP.y0, XMAX - xRD, TOP.y1 - TOP.y0);
       ctx.globalAlpha = 1;
-
-      // travelling wavefronts (moving toward the array, i.e. leftwards), clipped to the right of the array
-      ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, W - x0, H); ctx.clip();
-      const shift = (state.t * 0.6) % PX_PER_LAMBDA;
-      const HL = 3;                                            // highlighted front index
+      // travelling wavefronts
+      const phase = (state.t * 0.35) % S;
       for (let m = 0; m < 40; m++) {
-        const base = x0 + m * PX_PER_LAMBDA - shift;
-        if (base > W) break;
-        ctx.beginPath();
-        let first = true;
-        for (let py = -half; py <= half; py += 2) {
-          const yy = py / yScale;
-          const s = (Math.sqrt(r * r + yy * yy) - r) / lam;   // extra path in wavelengths
-          const px = base + s * PX_PER_LAMBDA;
-          if (first) { ctx.moveTo(px, yc + py); first = false; } else ctx.lineTo(px, yc + py);
-        }
-        ctx.strokeStyle = acc; ctx.globalAlpha = m === HL ? 1 : 0.28;
-        ctx.lineWidth = m === HL ? 3.2 : 1.4; ctx.stroke();
+        const R = m * S + phase;
+        if (R < 2) continue;
+        if (R > XMAX - xs) break;
+        ctx.beginPath(); ctx.arc(xs, yc, R, -Math.PI / 2, Math.PI / 2);
+        ctx.strokeStyle = C_EX; ctx.globalAlpha = Math.max(0.18, Math.min(0.75, 40 / R));
+        ctx.lineWidth = 1.3; ctx.stroke();
       }
       ctx.globalAlpha = 1;
-      // planar reference: a flat front through the vertex of the highlighted front
-      const baseHL = x0 + HL * PX_PER_LAMBDA - shift;
-      ctx.setLineDash([6, 5]); ctx.strokeStyle = "#e91e63"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(baseHL, yc - half); ctx.lineTo(baseHL, yc + half); ctx.stroke();
+      // source
+      ctx.fillStyle = "#c62828"; ctx.beginPath(); ctx.arc(xs, yc, 5, 0, 2 * Math.PI); ctx.fill();
+      // planar reference and exact front through the array centre
+      const half = h / 2;
+      ctx.setLineDash([5, 4]); ctx.strokeStyle = C_PL; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(xa, yc - half - 8); ctx.lineTo(xa, yc + half + 8); ctx.stroke();
       ctx.setLineDash([]);
+      const aMax = Math.asin(Math.min(1, (half + 8) / (r * S)));
+      ctx.beginPath(); ctx.arc(xs, yc, r * S, -aMax, aMax);
+      ctx.strokeStyle = C_EX; ctx.lineWidth = 3; ctx.stroke();
+      // array elements (half-wavelength spacing)
+      const nEl = Math.max(2, Math.round(D / 0.5) + 1);
+      ctx.fillStyle = fg;
+      for (let i = 0; i < nEl; i++) {
+        const yy = yc - half + i * h / (nEl - 1);
+        ctx.fillRect(xa - 4, yy - 3, 8, 6);
+      }
+      ctx.restore();
+      // labels live in strips above and below the top panel, never on top of the wave lines
+      ctx.fillStyle = fg; ctx.textAlign = "center";
+      ctx.fillText("source", xs + 4, TOP.y0 - 12);
+      ctx.fillText("array", Math.min(Math.max(xa, xs + 62), XMAX - 20), TOP.y0 - 12);
+      const yStrip = TOP.y1 + 14, xEnd = Math.min(xRD, XMAX);
+      ctx.fillStyle = C_EX;
+      if (xEnd - xs > 170) ctx.fillText("radiative near field (r < 2D²/λ)", (xs + xEnd) / 2, yStrip);
+      if (xRD < XMAX - 150) { ctx.fillStyle = C_PL; ctx.fillText("far field", (xRD + XMAX) / 2, yStrip); }
+      ctx.strokeStyle = fg; ctx.globalAlpha = 0.35; ctx.lineWidth = 1;
+      if (xRD < XMAX) { ctx.beginPath(); ctx.moveTo(xRD, TOP.y1 + 4); ctx.lineTo(xRD, TOP.y1 + 24); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+
+      // ---------- bottom panel: phase across the aperture
+      const bx = y => BOT.x0 + (y / D + 0.5) * (BOT.x1 - BOT.x0);
+      const by = deg => BOT.y1 - Math.min(deg, PMAX) / PMAX * (BOT.y1 - BOT.y0);
+      ctx.strokeStyle = fg; ctx.globalAlpha = 0.15; ctx.lineWidth = 1;
+      ctx.fillStyle = fg; ctx.textAlign = "right";
+      for (const d of [0, 90, 180, 270, 360]) {
+        ctx.beginPath(); ctx.moveTo(BOT.x0, by(d)); ctx.lineTo(BOT.x1, by(d)); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      for (const d of [0, 90, 180, 270, 360]) ctx.fillText(d + "°", BOT.x0 - 8, by(d));
+      // pi/8 tolerance line
+      ctx.setLineDash([3, 3]); ctx.strokeStyle = "#c62828"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(BOT.x0, by(22.5)); ctx.lineTo(BOT.x1, by(22.5)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = fg; ctx.textAlign = "center";
+      ctx.fillText("element position across the aperture", (BOT.x0 + BOT.x1) / 2, H - 12);
+      ctx.save(); ctx.translate(16, (BOT.y0 + BOT.y1) / 2); ctx.rotate(-Math.PI / 2);
+      ctx.fillText("phase deviation", 0, 0); ctx.restore();
+      ctx.textAlign = "left"; ctx.fillText("−D/2", BOT.x0, BOT.y1 + 12);
+      ctx.textAlign = "right"; ctx.fillText("+D/2", BOT.x1, BOT.y1 + 12);
+      // curves
+      const exact = y => 360 * (Math.sqrt(r * r + y * y) - r);
+      const fres = y => 360 * y * y / (2 * r);
+      ctx.save(); ctx.beginPath(); ctx.rect(BOT.x0, BOT.y0 - 2, BOT.x1 - BOT.x0, BOT.y1 - BOT.y0 + 4); ctx.clip();
+      function curve(fn, color, dash, lw) {
+        ctx.beginPath();
+        for (let i = 0; i <= 160; i++) {
+          const y = -D / 2 + D * i / 160;
+          const X = bx(y), Y = BOT.y1 - fn(y) / PMAX * (BOT.y1 - BOT.y0);
+          if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+        }
+        ctx.setLineDash(dash); ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.stroke(); ctx.setLineDash([]);
+      }
+      curve(() => 0, C_PL, [6, 4], 2.2);
+      curve(fres, C_FR, [8, 4], 2.2);
+      curve(exact, C_EX, [], 2.6);
       ctx.restore();
 
-      // array
-      ctx.fillStyle = fg;
-      ctx.fillRect(x0 - 10, yc - half, 8, 2 * half);
-      ctx.font = "13px sans-serif"; ctx.textAlign = "center";
-      ctx.save(); ctx.translate(x0 - 30, yc); ctx.rotate(-Math.PI / 2);
-      ctx.fillText(`array, D = ${fmt(D, "m")}`, 0, 0); ctx.restore();
-      ctx.textAlign = "left";
-      ctx.fillText("source → (at r, off-canvas to the right)", W - 270, 22);
-
-      const region = r < RR ? "reactive near field" : r < RD ? "radiative near field" : "far field";
-      const ok = phaseDeg <= 22.5;
+      // readout
+      const ePl = exact(D / 2), eFr = Math.abs(exact(D / 2) - fres(D / 2));
+      const region = r < 0.5 ? "reactive near field" : r < RD ? "radiative near field" : "far field";
+      const sw = c => `<span style="display:inline-block;width:18px;height:3px;background:${c};vertical-align:middle"></span>`;
       readout.innerHTML =
-        `λ = <b>${fmt(lam * 1000, "mm")}</b> &nbsp;·&nbsp; radiative near field from λ/2 = <b>${fmt(RR * 1000, "mm")}</b> &nbsp;·&nbsp; ` +
-        `2D²/λ = <b>${fmt(RD, "m")}</b><br>` +
-        `Max phase deviation from a plane at the edge: <b>${fmt(phaseDeg, "°")}</b> ` +
-        `(${ok ? "≤" : ">"} 22.5° = π/8) &nbsp;→&nbsp; <span class="nf-badge ${r < RD ? "nf-nf" : "nf-ff"}">${region}</span>`;
+        `${sw(C_EX)} exact (spherical) &nbsp; ${sw(C_FR)} Fresnel (parabolic) &nbsp; ${sw(C_PL)} planar &nbsp; ` +
+        `<span style="color:#c62828">- - -</span> π/8 = 22.5° tolerance<br>` +
+        `2D²/λ = <b>${fmt(RD)} λ</b> &nbsp;·&nbsp; curvature radius of the arriving front = <b>${fmt(r)} λ</b> ` +
+        `&nbsp;→&nbsp; <span class="nf-badge ${r < RD ? "nf-nf" : "nf-ff"}">${region}</span><br>` +
+        `Max phase error at the array edge: planar model <b>${fmt(ePl, "°")}</b>, Fresnel model <b>${fmt(eFr, "°")}</b>`;
     }
     function loop() { state.t++; draw(); if (root.isConnected) requestAnimationFrame(loop); }
     loop();
