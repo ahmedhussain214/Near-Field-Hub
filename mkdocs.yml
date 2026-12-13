@@ -55,6 +55,7 @@ extra_javascript:
   - javascripts/mathjax.js
   - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
   - javascripts/nf-animations.js
+  - javascripts/nf-em.js
 
 markdown_extensions:
   - abbr
@@ -108,6 +109,15 @@ nav:
           - Beam Depth: blog/introduction/beam-depth.md
       - Electromagnetics:
           - blog/electromagnetics/index.md
+          - "Maxwell's Equations at a Glance": blog/electromagnetics/maxwell-equations.md
+          - "Gauss's Law": blog/electromagnetics/gauss-law.md
+          - "Gauss's Law for Magnetism": blog/electromagnetics/gauss-law-magnetism.md
+          - "Faraday's Law": blog/electromagnetics/faraday-law.md
+          - "The Ampère–Maxwell Law": blog/electromagnetics/ampere-maxwell-law.md
+          - Electromagnetic Waves from Maxwell: blog/electromagnetics/em-waves.md
+          - Near and Far Field from Maxwell: blog/electromagnetics/near-and-far-field.md
+          - Near-Field Measurements in Chambers: blog/electromagnetics/near-field-measurements.md
+          - E and H in Each Field Region: blog/electromagnetics/field-regions-e-h.md
           - Fields & Radiation Patterns: blog/electromagnetics/fields-and-radiation-patterns.md
           - Fields of an Isotropic Antenna: blog/electromagnetics/isotropic-antenna.md
           - Antenna Arrays: blog/electromagnetics/antenna-arrays.md

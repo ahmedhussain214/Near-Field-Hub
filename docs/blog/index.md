@@ -22,7 +22,7 @@ one another, but each post states what it assumes, so you can also jump straight
 
     ---
 
-    How E and H fields behave around a source, radiation pattern measurement, isotropic antenna fields, antenna arrays.
+    Maxwell's equations one law at a time, waves, near and far field, E and H in each region, near-field measurements.
 
 -   :material-access-point-network:{ .lg .middle } **[Communication](communication/index.md)**
 
@@ -63,6 +63,15 @@ one another, but each post states what it assumes, so you can also jump straight
 | [Beam Steering](introduction/beam-steering.md) | Introduction | <span class="nf-status ready">published</span> |
 | [Beam Focusing](introduction/beam-focusing.md) | Introduction | <span class="nf-status ready">published</span> |
 | [Beam Depth](introduction/beam-depth.md) | Introduction | <span class="nf-status ready">published</span> |
+| [Maxwell's Equations at a Glance](electromagnetics/maxwell-equations.md) | Electromagnetics | <span class="nf-status ready">published</span> |
+| [Gauss's Law](electromagnetics/gauss-law.md) | Electromagnetics | <span class="nf-status ready">published</span> |
+| [Gauss's Law for Magnetism](electromagnetics/gauss-law-magnetism.md) | Electromagnetics | <span class="nf-status ready">published</span> |
+| [Faraday's Law](electromagnetics/faraday-law.md) | Electromagnetics | <span class="nf-status ready">published</span> |
+| [The Ampère–Maxwell Law](electromagnetics/ampere-maxwell-law.md) | Electromagnetics | <span class="nf-status ready">published</span> |
+| [Electromagnetic Waves from Maxwell](electromagnetics/em-waves.md) | Electromagnetics | <span class="nf-status ready">published</span> |
+| [Near and Far Field from Maxwell's Equations](electromagnetics/near-and-far-field.md) | Electromagnetics | <span class="nf-status ready">published</span> |
+| [Near-Field Measurements in Anechoic Chambers](electromagnetics/near-field-measurements.md) | Electromagnetics | <span class="nf-status ready">published</span> |
+| [E and H in Each Field Region](electromagnetics/field-regions-e-h.md) | Electromagnetics | <span class="nf-status ready">published</span> |
 | [Fields & Radiation Patterns](electromagnetics/fields-and-radiation-patterns.md) | Electromagnetics | <span class="nf-status">outline</span> |
 | [Fields of an Isotropic Antenna](electromagnetics/isotropic-antenna.md) | Electromagnetics | <span class="nf-status">outline</span> |
 | [Antenna Arrays](electromagnetics/antenna-arrays.md) | Electromagnetics | <span class="nf-status">outline</span> |
