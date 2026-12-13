@@ -30,7 +30,7 @@ localization and imaging.
 
 </div>
 <figure class="nf-hero__figure">
-<img src="assets/figures/nf_overview.webp" alt="Field regions of a large antenna array: reactive near field, radiating near field with distance- and angle-domain beam focusing, and far field with interference between users at the same angle" width="1000" height="835">
+<img src="assets/figures/nf_overview.webp" alt="Field regions of a large antenna array: reactive near field, radiating near field with distance- and angle-domain beam focusing, and far field with interference between users at the same angle" width="1200" height="1002">
 <figcaption>Reactive near field, radiating near field and far field of a large array. In the near field, beams can be focused in both <em>angle</em> and <em>distance</em>; in the far field, users at the same angle interfere.</figcaption>
 </figure>
 </div>

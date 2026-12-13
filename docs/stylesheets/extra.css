@@ -73,7 +73,7 @@
 .md-content__inner:has(> .nf-hero) { margin-top: .4rem; }
 
 .nf-hero {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 2.4rem;
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 2.6rem;
   align-items: center; padding: 1.4rem 0 2rem; border-bottom: 1px solid var(--nf-border);
 }
 .nf-eyebrow {
@@ -87,10 +87,11 @@
 .nf-hero .md-button { margin: 0 .5rem .5rem 0; border-radius: 8px; font-weight: 600; padding: .55em 1.3em; }
 .nf-hero__meta { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin-top: .9rem; font-size: .66rem; color: var(--nf-muted); }
 .nf-hero__meta .twemoji { color: var(--md-accent-fg-color); }
-.md-typeset .nf-hero__figure { margin: 0; }
+.md-typeset .nf-hero__figure { margin: 0 auto; max-width: 430px; width: 100%; }
 .md-typeset .nf-hero__figure img {
   width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--nf-border);
-  box-shadow: 0 18px 40px -18px rgba(15,44,76,.35); background: #f0f6f6;
+  box-shadow: 0 14px 32px -16px rgba(15,44,76,.32); background: #fff;
+  image-rendering: auto;
 }
 .md-typeset .nf-hero__figure figcaption { font-size: .62rem; color: var(--nf-muted); text-align: left; max-width: none; margin-top: .6rem; }
 
