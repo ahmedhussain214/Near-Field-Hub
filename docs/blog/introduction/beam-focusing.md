@@ -38,9 +38,11 @@ same phase shifters; only the phase pattern changes.
     For a user at $(r_0,\theta_0)$ the best unit-norm weights are the near-field array response,
     $\mathbf{w} = \mathbf{b}(r_0,\theta_0)$, with $w_n = \tfrac{1}{\sqrt N}e^{-jk(r_n-r_0)}$. In the Fresnel
     approximation the phase is
+
     $$
     \arg w_n \approx \underbrace{k\,y_n\sin\theta_0}_{\text{ramp: direction}} \;-\; \underbrace{k\,\frac{y_n^2\cos^2\theta_0}{2r_0}}_{\text{bowl: distance}},
     $$
+
     and the bowl vanishes as $r_0 \to \infty$, giving back the steering weights $\mathbf{a}(\theta_0)$.
 
 ## 2. Steering vs focusing: try it

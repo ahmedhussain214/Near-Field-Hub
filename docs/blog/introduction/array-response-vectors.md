@@ -108,10 +108,11 @@ $$
 - Equivalently, each element sees the source from a slightly different angle. The spread of these local angles is what
   carries the distance information. As $r$ grows the spread vanishes and $\mathbf{b}(r,\theta) \to \mathbf{a}(\theta)$.
 
-<figure markdown>
-![Phase and phase difference across the array](../../assets/figures/fig_arv_phase.png)
-<figcaption>Left: phase of each element of the array response. The far-field phase is a straight line; the near-field phase bends because of the quadratic term. Right: phase difference between neighbouring elements. It is constant in the far field (61.6° = 180°·sin 20°), and it decreases along the array in the near field, more steeply for the closer source.</figcaption>
-</figure>
+**See it.** Drag the user, or press *Animate*, and watch the phase across the array. Far away (beyond
+$2D^2/\lambda$) the exact phase follows the straight far-field line: the step between neighbours is the same
+everywhere. Close to the array the line bends, and the shaded gap is the extra phase caused by the curved wavefront.
+
+<div class="nf-demo" data-demo="arv"></div>
 
 ## 5. Far field vs near field at a glance
 

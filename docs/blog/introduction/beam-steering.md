@@ -35,9 +35,11 @@ just delays its signal by an amount that grows linearly from one end of the arra
     With weights $\mathbf{w}$ ($\|\mathbf{w}\|=1$), the normalised gain toward angle $\theta$ is
     $G(\theta) = |\mathbf{a}(\theta)^H\mathbf{w}|^2 \le 1$. It is maximised at $\theta_0$ by
     $w_n = \tfrac{1}{\sqrt N}e^{\,jky_n\sin\theta_0}$, and then
+
     $$
     G(\theta) = \left|\frac{\sin(N\psi/2)}{N\sin(\psi/2)}\right|^2,\qquad \psi = kd(\sin\theta-\sin\theta_0).
     $$
+
     The pattern depends only on $\sin\theta - \sin\theta_0$: steering slides the same pattern along
     $\sin\theta$.
 

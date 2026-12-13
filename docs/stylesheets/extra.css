@@ -39,6 +39,8 @@
 .nf-ctrl { display: flex; gap: .5rem; align-items: center; font-size: .72rem; }
 .nf-ctrl input[type=range] { width: 150px; }
 .nf-ctrl select { font-size: .72rem; padding: 2px 4px; }
+.nf-hint { font-size: .68rem; opacity: .7; }
+.nf-demo[data-demo="arv"] canvas { touch-action: none; cursor: grab; }
 .nf-val { min-width: 4.2rem; font-variant-numeric: tabular-nums; font-weight: 600; }
 .nf-readout { font-size: .72rem; margin-top: .5rem; line-height: 1.6; }
 .nf-caption { font-size: .66rem; opacity: .75; margin-top: .3rem; }

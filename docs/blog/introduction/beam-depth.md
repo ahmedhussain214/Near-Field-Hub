@@ -5,7 +5,7 @@ description: The shape of a near-field focal spot in 3D: beamwidth across the be
 
 # Beam Depth
 
-<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 6 min read &nbsp; · &nbsp; **Category:** Introduction
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 5 min read &nbsp; · &nbsp; **Category:** Introduction
 
 !!! abstract "In this post"
     - The 3D shape of a focused beam: **beamwidth** across it, **beam depth** along it
@@ -30,11 +30,8 @@ A focused beam has two kinds of size:
   $0.886\,\lambda/D$ for an aperture $D$ in that plane. At distance $r$ the beam is therefore about
   $\Delta r_{\text{az}} \approx r\,\varphi_{\text{BW}}$ wide and $\Delta r_{\text{el}} \approx r\,\theta_{\text{BW}}$ tall.
 - **Beam depth (along the beam).** This is new in the near field. The gain rises towards the focal distance
-  $r_F$ and falls again behind it. The **3-dB beam depth** is the length of the region where the gain stays
-  within half of its peak:
-  $$
-  r_{\text{BD}} = r_{\max} - r_{\min}.
-  $$
+  $r_F$ and falls again behind it. The **3-dB beam depth**, $r_{\text{BD}} = r_{\max} - r_{\min}$, is the length
+  of the region where the gain stays within half of its peak.
 
 So the focal spot is a small 3D volume: narrow across, limited along. A steered beam has the same width but
 **no** limit along the ray.
@@ -44,7 +41,8 @@ So the focal spot is a small 3D volume: narrow across, limited along. A steered 
 **It grows quickly with distance.** Close to the array the phase curvature is strong, so a small step in
 distance already breaks the alignment and the spot is short. Further out the curvature is weak and the
 spot stretches. Roughly, doubling the focal distance makes the spot **four times longer**, and doubling the
-aperture makes it **four times shorter**.
+aperture makes it **four times shorter**. For a 256-element array at 28 GHz the spot is about 1 m long when
+focused at 5 m, 10 m long at 15 m, and 170 m long at 40 m.
 
 **It is asymmetric.** The spot reaches further behind the focus than in front of it,
 $r_F - r_{\min} < r_{\max} - r_F$. The reason is that what matters to the array is the *curvature* of the
@@ -63,15 +61,19 @@ near field itself.
 ??? note "The maths: closed-form beam depth for a ULA"
     Moving along the focusing direction, the linear phase terms cancel and only the quadratic one remains.
     For a large array the normalised gain becomes a Fresnel integral of one parameter,
+
     $$
     G(r) \approx \Big|\int_{-1/2}^{1/2} e^{\,j\beta x^2}dx\Big|^2,\qquad
     \beta = \frac{\pi D^2\cos^2\theta}{\lambda}\Big|\frac1r - \frac1{r_F}\Big|,
     $$
+
     which drops to $1/2$ at $\beta \approx 10.92$. The 3-dB region is $|1/r - 1/r_F| \le 1/F_{\max}$, so
+
     $$
     r_{\min} = \frac{r_F}{1 + r_F/F_{\max}},\qquad r_{\max} = \frac{r_F}{1 - r_F/F_{\max}},\qquad
     r_{\text{BD}} = \frac{2r_F^2F_{\max}}{F_{\max}^2 - r_F^2}\quad(r_F < F_{\max}).
     $$
+
     Check against exact simulation (256 elements, 28 GHz, $D = 1.37$ m, $F_{\max} \approx 50$ m):
 
     | Focal distance | Closed form | Exact | Beam depth |
@@ -80,14 +82,7 @@ near field itself.
     | 15 m | 11.5 – 21.4 m | 11.6 – 21.4 m | ≈ 10 m |
     | 40 m | 22.2 – 199 m | 22.3 – 193 m | ≈ 170 m |
 
-## 3. How it scales
-
-<figure markdown>
-![Beam depth vs focal distance](../../assets/figures/fig_beam_depth_vs_focus.png){ width="680" }
-<figcaption>Beam depth against focal distance for a 256-element array at 28 GHz. Lines: closed form. Circles: exact simulation. The depth explodes as the focus approaches F<sub>max</sub> (dotted), which halves at 45° because the array looks shorter from the side.</figcaption>
-</figure>
-
-## 4. Why it matters
+## 3. Why it matters
 
 - **Serving users along the same direction.** Two users on the same ray can be served separately only if
   their spots do not overlap. Because spots are short near the array and long far away, many users fit close
@@ -97,7 +92,7 @@ near field itself.
 - **Sizing an array.** To focus at 20 m, a 28 GHz array needs an aperture of about 0.9 m; at 140 GHz,
   about 0.4 m is enough.
 
-## 5. Key takeaways
+## 4. Key takeaways
 
 - A focused beam is limited **across** (beamwidth ≈ $\lambda/D$) and **along** (beam depth) the beam.
 - Beam depth grows quickly with distance, shrinks quickly with aperture, and is longer behind the focus than in front.

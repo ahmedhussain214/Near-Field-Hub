@@ -209,46 +209,56 @@
 
   function beamDemo(root) {
     const f = 28e9, lam = C0 / f, k = 2 * Math.PI / lam, d = lam / 2;
-    const X0 = 0, X1 = 12, Y0 = -4.5, Y1 = 4.5;          // metres (equal scale in x and y)
-    const W = 760, H = 570, DPR = 2, PADL = 40, PADB = 26, PW = W - PADL - 8, PH = H - PADB - 8;
-    const DBMIN = -25, NS = [32, 64, 128], UMAX = 1 / 1.2;   // u = 1/F in 1/m; u = 0 means F = infinity
+    const W = 760, H = 570, DPR = 2, PADL = 46, PADB = 26, PW = W - PADL - 8, PH = H - PADB - 8;
+    const DBMIN = -25, NS = [32, 64, 128], FMIN = 1.0, SINF = 985;   // slider: log F up to 10 R_D, then infinity
+    let X0 = 0, X1 = 12, Y0 = -4.5, Y1 = 4.5;                        // map extent in metres (zooms with F)
     const LUT = 4096, COS = new Float32Array(LUT), SIN = new Float32Array(LUT);
     for (let q = 0; q < LUT; q++) { COS[q] = Math.cos(2 * Math.PI * q / LUT); SIN[q] = Math.sin(2 * Math.PI * q / LUT); }
-    const state = { iN: 2, th: 20, u: 1 / 4, play: null };
+    const state = { iN: 2, th: 20, F: 4, play: null };
+    const RDof = () => { const D = (NS[state.iN] - 1) * d; return 2 * D * D / lam; };
+    const FTOP = () => 10 * RDof();
+    const s2F = v => v > SINF ? Infinity : FMIN * Math.pow(FTOP() / FMIN, v / SINF);
+    const F2s = F => !isFinite(F) ? 1000 : Math.round(SINF * Math.log(F / FMIN) / Math.log(FTOP() / FMIN));
 
     const canvas = el("canvas", { width: W * DPR, height: H * DPR, class: "nf-canvas nf-click" });
     const readout = el("div", { class: "nf-readout" });
-    const fLabel = u => u < 1e-3 ? "∞ (steering)" : fmt(1 / u, "m");
+    const fLabel = F => !isFinite(F) ? "∞ (steering)" : `${fmt(F, "m")} = ${fmt(F / RDof())} R<sub>D</sub>`;
     const sT = slider("Angle θ", -60, 60, 1, state.th, (v, o) => { stop(); state.th = v; o.textContent = v + "°"; render(1); });
-    const sF = slider("Focal distance F", 0, 1000, 1, 1000 - state.u / UMAX * 1000, (v, o) => { stop(); state.u = (1000 - v) / 1000 * UMAX; o.textContent = fLabel(state.u); render(1); });
-    const sN = slider("Elements N", 0, NS.length - 1, 1, state.iN, (v, o) => { stop(); state.iN = v; o.textContent = NS[v]; render(1); });
-    sT.out.textContent = state.th + "°"; sF.out.textContent = fLabel(state.u); sN.out.textContent = NS[state.iN];
+    const sF = slider("Focal distance F", 0, 1000, 1, 0, (v, o) => { stop(); state.F = s2F(v); o.innerHTML = fLabel(state.F); render(1); });
+    const sN = slider("Elements N", 0, NS.length - 1, 1, state.iN, (v, o) => { stop(); state.iN = v; o.textContent = NS[v]; if (isFinite(state.F)) state.F = Math.min(state.F, FTOP()); syncSliders(); render(1); });
+    sF.inp.value = F2s(state.F); sT.out.textContent = state.th + "°"; sF.out.innerHTML = fLabel(state.F); sN.out.textContent = NS[state.iN];
     const bSteer = el("button", { class: "md-button nf-btn", type: "button" }, ["▶ Sweep the angle (steering)"]);
     const bFocus = el("button", { class: "md-button nf-btn", type: "button" }, ["▶ Sweep the focus (focusing)"]);
     bSteer.addEventListener("click", () => start("steer"));
     bFocus.addEventListener("click", () => start("focus"));
     root.append(el("div", { class: "nf-controls" }, [sT.row, sF.row, sN.row]),
       el("div", { class: "nf-controls" }, [bSteer, bFocus]), canvas, readout,
-      el("div", { class: "nf-caption" }, ["Move F to the right end (∞) to steer, or bring it closer to focus. Click the map to place a focal point. ",
+      el("div", { class: "nf-caption" }, ["F runs on a log scale up to 10 R_D, ten times the Rayleigh distance; the right end (∞) steers. The map zooms with F. Click the map to place a focal point. ",
         "ULA at x = 0, drawn to scale; 28 GHz, d = λ/2. Colour: normalised gain in dB (parula); white line: −3 dB contour."]));
 
     const ctx = canvas.getContext("2d"); ctx.scale(DPR, DPR);
     const px = x => PADL + (x - X0) / (X1 - X0) * PW, py = y => 8 + (Y1 - y) / (Y1 - Y0) * PH;
+    function setExtent() {
+      if (isFinite(state.F)) X1 = Math.max(8, 1.45 * state.F);
+      Y1 = X1 * PH / PW / 2; Y0 = -Y1;
+    }
+    function niceStep(span) { const r = span / 6, p = Math.pow(10, Math.floor(Math.log10(r))), m = r / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
+    const mfmt = v => Math.abs(v) >= 1000 ? (+(v / 1000).toPrecision(3)) + " km" : (Math.abs(v) < 1e-9 ? "0" : (+v.toPrecision(3)) + " m");
 
     function stop() { if (state.play) { cancelAnimationFrame(state.play.id); state.play = null; } }
     function syncSliders() {
       sT.inp.value = state.th; sT.out.textContent = Math.round(state.th) + "°";
-      sF.inp.value = 1000 - state.u / UMAX * 1000; sF.out.textContent = fLabel(state.u);
+      sF.inp.value = F2s(state.F); sF.out.innerHTML = fLabel(state.F);
     }
     function start(kind) {
       if (state.play) cancelAnimationFrame(state.play.id);
       const t0 = performance.now();
-      if (kind === "steer") state.u = 0; else state.th = Math.max(-40, Math.min(40, state.th));
+      if (kind === "steer") { state.F = Infinity; } else state.th = Math.max(-40, Math.min(40, state.th));
       state.play = { kind, id: 0 };
       const step = now => {
         const s = (now - t0) / 1000;
         if (kind === "steer") { state.th = 50 * Math.sin(s * 0.7); }
-        else { state.u = UMAX * 0.92 * (0.5 - 0.5 * Math.cos(s * 0.8)); }
+        else { const a = 0.5 - 0.5 * Math.cos(s * 0.6); state.F = 1.2 * Math.pow(FTOP() / 1.2, a); }
         syncSliders(); render(2);
         if (state.play && root.isConnected) state.play.id = requestAnimationFrame(step);
       };
@@ -262,12 +272,13 @@
       const T = theme();
       const GW = Math.round(PW / q), GH = Math.round(PH / q);
       if (GW !== GWc) { off.width = GW; off.height = GH; img = octx.createImageData(GW, GH); G = new Float32Array(GW * GH); GWc = GW; GHc = GH; }
-      const N = NS[state.iN], D = (N - 1) * d, tht = state.th * Math.PI / 180, u = state.u;
+      setExtent();
+      const N = NS[state.iN], D = (N - 1) * d, tht = state.th * Math.PI / 180, Fc = state.F;
       const yn = new Float64Array(N), yy = new Float64Array(N), pw = new Float64Array(N);
       for (let n = 0; n < N; n++) { yn[n] = (n - (N - 1) / 2) * d; yy[n] = yn[n] * yn[n]; }
-      if (u < 1e-3) for (let n = 0; n < N; n++) pw[n] = -k * yn[n] * Math.sin(tht);
+      if (!isFinite(Fc)) for (let n = 0; n < N; n++) pw[n] = -k * yn[n] * Math.sin(tht);
       else {
-        const rt = 1 / u;
+        const rt = Fc;
         for (let n = 0; n < N; n++) pw[n] = k * (Math.sqrt(rt * rt + yy[n] - 2 * rt * yn[n] * Math.sin(tht)) - rt);
       }
       const IL = LUT / (2 * Math.PI);
@@ -308,19 +319,30 @@
       ctx.stroke();
 
       // steering direction (dashed ray), array, focal point
-      const L = 20;
+      const L = 3 * X1;
       ctx.save(); ctx.beginPath(); ctx.rect(PADL, 8, PW, PH); ctx.clip();
       ctx.setLineDash([6, 5]); ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 1.3;
       ctx.beginPath(); ctx.moveTo(px(0), py(0)); ctx.lineTo(px(L * Math.cos(tht)), py(L * Math.sin(tht))); ctx.stroke();
       ctx.setLineDash([]); ctx.restore();
-      ctx.fillStyle = "#ffffff"; ctx.fillRect(px(0), py(D / 2), 4, Math.max(2, py(-D / 2) - py(D / 2)));
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(px(0), py(D / 2), 4, Math.max(3, py(-D / 2) - py(D / 2)));
       const RD = 2 * D * D / lam, Fmax = 0.144 * RD * Math.cos(tht) ** 2;
+      // reference distances: F_max (along this angle) and the Rayleigh distance
+      ctx.save(); ctx.beginPath(); ctx.rect(PADL, 8, PW, PH); ctx.clip();
+      ctx.font = "600 11px Inter, sans-serif"; ctx.textBaseline = "middle";
+      for (const [R0, lab, col] of [[Fmax, "Fₘₐₓ", "rgba(255,255,255,.8)"], [RD, "Rayleigh 2D²/λ", "rgba(255,210,120,.95)"]]) {
+        if (R0 > X1 * 1.6) continue;
+        ctx.setLineDash([3, 5]); ctx.strokeStyle = col; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(px(0), py(0), R0 / (X1 - X0) * PW, -Math.PI / 2.2, Math.PI / 2.2); ctx.stroke(); ctx.setLineDash([]);
+        const a = -0.5, lx = px(R0 * Math.cos(a)), ly = py(R0 * Math.sin(a));
+        if (lx < W - 60 && ly < H - PADB - 10) { ctx.fillStyle = col; ctx.textAlign = "left"; ctx.fillText(lab, lx + 4, ly); }
+      }
+      ctx.restore();
       let title, body;
-      if (u < 1e-3) {
+      if (!isFinite(Fc)) {
         title = "Beam steering (F = ∞)";
         body = "Linear phase across the array: the energy flows along the ray at θ and never stops in range.";
       } else {
-        const F = 1 / u, fx = px(F * Math.cos(tht)), fy = py(F * Math.sin(tht));
+        const F = Fc, fx = px(F * Math.cos(tht)), fy = py(F * Math.sin(tht));
         ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.4;
         ctx.beginPath(); ctx.moveTo(fx - 9, fy); ctx.lineTo(fx + 9, fy); ctx.moveTo(fx, fy - 9); ctx.lineTo(fx, fy + 9); ctx.stroke();
         if (F < Fmax) {
@@ -328,8 +350,8 @@
           title = `Beam focusing at F = ${fmt(F, "m")}`;
           body = `Curved (lens-like) phase: the energy gathers in a focal spot from ${fmt(rn, "m")} to ${fmt(rf, "m")} and spreads again behind it.`;
         } else {
-          title = `Focused at F = ${fmt(F, "m")}, beyond F_max ≈ ${fmt(Fmax, "m")}`;
-          body = "The curvature is too weak to close the spot: the beam looks like a steered beam.";
+          title = `Focused at F = ${fmt(F, "m")}, beyond Fₘₐₓ ≈ ${fmt(Fmax, "m")}`;
+          body = F > RD ? "Beyond the Rayleigh distance the phase curvature is negligible: focusing and steering give the same beam." : "The curvature is too weak to close the spot: the beam looks like a steered beam.";
         }
       }
       // label pill
@@ -339,9 +361,10 @@
       ctx.fillStyle = "#fff"; ctx.fillText(title, PADL + 20, 31);
       // axes + colour bar
       ctx.fillStyle = T.muted; ctx.font = "500 11px Inter, sans-serif";
-      for (let xm = 0; xm <= X1; xm += 2) { ctx.textAlign = xm === X1 ? "right" : xm === 0 ? "left" : "center"; ctx.fillText(xm + " m", px(xm) + (xm === X1 ? 4 : 0), H - 12); }
+      const st = niceStep(X1);
+      for (let xm = 0; xm <= X1 + 1e-9; xm += st) { ctx.textAlign = xm === 0 ? "left" : px(xm) > W - 30 ? "right" : "center"; ctx.fillText(mfmt(xm), px(xm), H - 12); }
       ctx.textAlign = "right";
-      for (let ym = -4; ym <= 4; ym += 2) ctx.fillText(ym + "", PADL - 6, py(ym));
+      for (let ym = -Math.floor(Y1 / st) * st; ym <= Y1; ym += st) ctx.fillText(mfmt(ym).replace(" km", "k").replace(" m", ""), PADL - 6, py(ym));
       const bx0 = W - 8 - 150, by0 = 18;
       roundRect(ctx, bx0 - 10, by0 - 8, 152, 38, 6); ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fill();
       for (let m = 0; m < 130; m++) { const c = cmap(m / 129); ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; ctx.fillRect(bx0 + m, by0, 1.5, 9); }
@@ -350,7 +373,7 @@
 
       readout.innerHTML = `<b>${title}.</b> ${body}<br>` +
         `N = <b>${N}</b>, aperture D = <b>${fmt(D, "m")}</b> · beamwidth ≈ <b>${fmt(0.886 * lam / (D * Math.cos(tht)) * 180 / Math.PI, "°")}</b> · ` +
-        `focusing works up to F<sub>max</sub> ≈ <b>${fmt(Fmax, "m")}</b>`;
+        `focusing works up to F<sub>max</sub> ≈ <b>${fmt(Fmax, "m")}</b> · Rayleigh distance R<sub>D</sub> = <b>${fmt(RD, "m")}</b>`;
     }
     canvas.addEventListener("click", ev => {
       const rect = canvas.getBoundingClientRect();
@@ -359,7 +382,7 @@
       if (x > 0.4 && x <= X1 && y >= Y0 && y <= Y1) {
         if (state.play) { cancelAnimationFrame(state.play.id); state.play = null; }
         state.th = Math.max(-60, Math.min(60, Math.round(Math.atan2(y, x) * 180 / Math.PI)));
-        state.u = Math.min(UMAX, 1 / Math.hypot(x, y)); syncSliders(); render(1);
+        state.F = Math.min(FTOP(), Math.max(FMIN, Math.hypot(x, y))); syncSliders(); render(1);
       }
     });
     const mo = new MutationObserver(() => render(1));
@@ -367,8 +390,136 @@
     render(1);
   }
 
+  // ------------------------------------------------------------ demo 3: array response (phase across the array)
+  // Left: a ULA (N elements, d = lambda/2) and a user you can drag; rays from the user to each element.
+  // Right: phase of each element of the array response relative to the array centre,
+  // exact (spherical) vs far-field (planar). Distances in wavelengths.
+  function arvDemo(root) {
+    const W = 760, H = 400, DPR = 2, N = 10, dd = 0.5, D = (N - 1) * dd, RD = 2 * D * D;
+    const yn = Array.from({ length: N }, (_, n) => (n - (N - 1) / 2) * dd);
+    const ML = { x0: 10, x1: 372, y0: 16, y1: 372 }, XM = 52;            // left map: 0..XM lambda
+    const sc = (ML.x1 - ML.x0) / XM, YM = (ML.y1 - ML.y0) / sc / 2;
+    const PL = { x0: 452, x1: W - 14, y0: 30, y1: 350 };                // right plot
+    const state = { x: 9, y: 4, drag: false, play: null };
+    const canvas = el("canvas", { width: W * DPR, height: H * DPR, class: "nf-canvas" });
+    const readout = el("div", { class: "nf-readout" });
+    const bPlay = el("button", { class: "md-button nf-btn", type: "button" }, ["▶ Animate the user"]);
+    bPlay.addEventListener("click", () => state.play ? stopPlay() : startPlay());
+    root.append(el("div", { class: "nf-controls" }, [bPlay, el("span", { class: "nf-hint" }, ["or drag the user on the left"])]),
+      canvas, readout,
+      el("div", { class: "nf-caption" }, [`Left: a ${N}-element ULA (d = λ/2, aperture D = ${D} λ) and a user; lines show the path to each element. `,
+        "Right: phase of each entry of the array response relative to the array centre. Distances in wavelengths."]));
+    const ctx = canvas.getContext("2d"); ctx.scale(DPR, DPR);
+    const mx = x => ML.x0 + x * sc, my = y => (ML.y0 + ML.y1) / 2 - y * sc;
+
+    function stopPlay() { if (state.play) cancelAnimationFrame(state.play); state.play = null; bPlay.textContent = "▶ Animate the user"; }
+    function startPlay() {
+      const t0 = performance.now(); bPlay.textContent = "❚❚ Pause";
+      const step = now => {
+        const s = (now - t0) / 1000;
+        const r = 2.2 * Math.pow(48 / 2.2, 0.5 - 0.5 * Math.cos(s * 0.45)), th = 0.75 * Math.sin(s * 0.33);
+        state.x = r * Math.cos(th); state.y = r * Math.sin(th); draw();
+        if (root.isConnected) state.play = requestAnimationFrame(step);
+      };
+      state.play = requestAnimationFrame(step);
+    }
+    function toWorld(ev) {
+      const rc = canvas.getBoundingClientRect();
+      const X = (ev.clientX - rc.left) / rc.width * W, Y = (ev.clientY - rc.top) / rc.height * H;
+      return [(X - ML.x0) / sc, ((ML.y0 + ML.y1) / 2 - Y) / sc, X];
+    }
+    canvas.addEventListener("pointerdown", ev => {
+      const [x, y, X] = toWorld(ev); if (X > ML.x1) return;
+      stopPlay(); state.drag = true; canvas.setPointerCapture(ev.pointerId); move(x, y);
+    });
+    canvas.addEventListener("pointermove", ev => { if (state.drag) { const [x, y] = toWorld(ev); move(x, y); } });
+    canvas.addEventListener("pointerup", () => { state.drag = false; });
+    function move(x, y) { state.x = Math.min(XM - 1, Math.max(0.8, x)); state.y = Math.max(-YM + 1, Math.min(YM - 1, y)); draw(); }
+
+    function draw() {
+      const T = theme();
+      const ux = state.x, uy = state.y, r = Math.hypot(ux, uy), th = Math.atan2(uy, ux);
+      ctx.clearRect(0, 0, W, H);
+      ctx.font = "500 11.5px Inter, sans-serif"; ctx.textBaseline = "middle";
+      // ---- left: map
+      roundRect(ctx, ML.x0, ML.y0, ML.x1 - ML.x0, ML.y1 - ML.y0, 8);
+      ctx.fillStyle = T.panel; ctx.fill(); ctx.strokeStyle = T.border; ctx.stroke();
+      ctx.save(); roundRect(ctx, ML.x0, ML.y0, ML.x1 - ML.x0, ML.y1 - ML.y0, 8); ctx.clip();
+      // wavefronts from the user, one per wavelength
+      const [wr, wg, wb] = T.wave;
+      for (let m = 1; m < 80; m++) {
+        ctx.beginPath(); ctx.arc(mx(ux), my(uy), m * sc, 0, 2 * Math.PI);
+        ctx.strokeStyle = `rgba(${wr},${wg},${wb},${Math.max(0.06, 0.35 - m * 0.006)})`; ctx.lineWidth = 1; ctx.stroke();
+      }
+      // Rayleigh distance
+      ctx.setLineDash([4, 4]); ctx.strokeStyle = T.plan; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(mx(0), my(0), RD * sc, -Math.PI / 2, Math.PI / 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = T.plan; ctx.textAlign = "right"; ctx.fillText("2D²/λ", mx(RD) - 4, my(0) - 10);
+      // rays to the elements
+      ctx.strokeStyle = T.muted; ctx.lineWidth = 0.8;
+      for (const y of yn) { ctx.beginPath(); ctx.moveTo(mx(ux), my(uy)); ctx.lineTo(mx(0), my(y)); ctx.stroke(); }
+      ctx.restore();
+      // array
+      ctx.fillStyle = T.elem;
+      for (const y of yn) { roundRect(ctx, mx(0) - 3, my(y) - 2.5, 6, 5, 1.2); ctx.fill(); }
+      ctx.fillStyle = T.fg; ctx.textAlign = "left"; ctx.fillText("ULA", mx(0) + 6, my(D / 2) - 10);
+      // user
+      const gl = ctx.createRadialGradient(mx(ux), my(uy), 0, mx(ux), my(uy), 14);
+      gl.addColorStop(0, T.src); gl.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(mx(ux), my(uy), 14, 0, 2 * Math.PI); ctx.fill();
+      ctx.fillStyle = T.src; ctx.beginPath(); ctx.arc(mx(ux), my(uy), 5.5, 0, 2 * Math.PI); ctx.fill();
+      ctx.fillStyle = T.fg; ctx.textAlign = "left";
+      ctx.fillText(`user  (r = ${fmt(r)} λ, θ = ${fmt(th * 180 / Math.PI)}°)`, Math.min(mx(ux) + 10, ML.x1 - 175), my(uy) - 14);
+
+      // ---- right: phase across the array
+      const ex = yn.map(y => -360 * (Math.sqrt(r * r + y * y - 2 * r * y * Math.sin(th)) - r));  // exact, deg
+      const pl = yn.map(y => 360 * y * Math.sin(th));                                       // planar, deg
+      let m = 90; for (let n = 0; n < N; n++) m = Math.max(m, Math.abs(ex[n]), Math.abs(pl[n]));
+      const st = m > 1200 ? 500 : m > 600 ? 250 : m > 250 ? 100 : 45;
+      const YR = Math.ceil(m * 1.08 / st) * st;
+      const px = n => PL.x0 + n / (N - 1) * (PL.x1 - PL.x0), py = v => (PL.y0 + PL.y1) / 2 - v / YR * (PL.y1 - PL.y0) / 2;
+      roundRect(ctx, PL.x0 - 8, PL.y0 - 8, PL.x1 - PL.x0 + 16, PL.y1 - PL.y0 + 16, 6); ctx.fillStyle = T.panel; ctx.fill();
+      ctx.strokeStyle = T.grid; ctx.lineWidth = 1; ctx.fillStyle = T.muted; ctx.textAlign = "right";
+      for (let v = -YR; v <= YR + 1e-9; v += st) {
+        ctx.beginPath(); ctx.moveTo(PL.x0 - 8, py(v)); ctx.lineTo(PL.x1 + 8, py(v)); ctx.stroke();
+        ctx.fillText(v + "°", PL.x0 - 12, py(v));
+      }
+      ctx.textAlign = "center";
+      for (let n = 0; n < N; n++) ctx.fillText(n + "", px(n), PL.y1 + 20);
+      ctx.fillStyle = T.fg;
+      ctx.fillText("element index n", (PL.x0 + PL.x1) / 2, H - 12);
+      ctx.fillText("phase of the array response, relative to the centre", (PL.x0 + PL.x1) / 2, 12);
+      // gap between the models (curvature)
+      ctx.beginPath();
+      for (let n = 0; n < N; n++) ctx.lineTo(px(n), py(ex[n]));
+      for (let n = N - 1; n >= 0; n--) ctx.lineTo(px(n), py(pl[n]));
+      ctx.closePath(); ctx.fillStyle = T.dark ? "rgba(255,179,71,.16)" : "rgba(224,123,0,.12)"; ctx.fill();
+      ctx.setLineDash([7, 4]); ctx.strokeStyle = T.plan; ctx.lineWidth = 2.2; ctx.beginPath();
+      for (let n = 0; n < N; n++) ctx.lineTo(px(n), py(pl[n]));
+      ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = T.exact; ctx.lineWidth = 2.6; ctx.beginPath();
+      for (let n = 0; n < N; n++) ctx.lineTo(px(n), py(ex[n]));
+      ctx.stroke();
+      ctx.fillStyle = T.exact;
+      for (let n = 0; n < N; n++) { ctx.beginPath(); ctx.arc(px(n), py(ex[n]), 3.6, 0, 2 * Math.PI); ctx.fill(); }
+
+      const dev = Math.max(...ex.map((v, n) => Math.abs(v - pl[n])));
+      const s0 = ex[1] - ex[0], s1 = ex[N - 1] - ex[N - 2], sp = pl[1] - pl[0];
+      const sw = (c, dash) => `<span style="display:inline-block;width:20px;height:0;border-top:3px ${dash ? "dashed" : "solid"} ${c};vertical-align:middle"></span>`;
+      readout.innerHTML =
+        `${sw(T.exact)} exact (spherical wave) &nbsp; ${sw(T.plan, 1)} far-field (planar) &nbsp; ` +
+        `<span style="display:inline-block;width:14px;height:10px;background:${T.dark ? "rgba(255,179,71,.3)" : "rgba(224,123,0,.25)"};vertical-align:middle"></span> extra phase from curvature<br>` +
+        `<span class="nf-badge ${r < RD ? "nf-nf" : "nf-ff"}">${r < RD ? "near field" : "far field"}</span> &nbsp;` +
+        `largest gap between the models <b>${fmt(dev, "°")}</b> · phase step between neighbours: ` +
+        `<b>${fmt(s0, "°")}</b> at one end, <b>${fmt(s1, "°")}</b> at the other (far field: <b>${fmt(sp, "°")}</b> everywhere)`;
+    }
+    const mo = new MutationObserver(() => draw());
+    mo.observe(document.body, { attributes: true, attributeFilter: ["data-md-color-scheme"] });
+    draw();
+  }
+
   // ------------------------------------------------------------ bootstrap
-  const DEMOS = { wavefront: wavefrontDemo, beamfocus: beamDemo };
+  const DEMOS = { wavefront: wavefrontDemo, beamfocus: beamDemo, arv: arvDemo };
   function init() {
     document.querySelectorAll(".nf-demo:not([data-ready])").forEach(root => {
       const fn = DEMOS[root.dataset.demo];
