@@ -56,6 +56,7 @@ extra_javascript:
   - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
   - javascripts/nf-animations.js
   - javascripts/nf-em.js
+  - javascripts/nf-img.js
 
 markdown_extensions:
   - abbr
@@ -137,7 +138,15 @@ nav:
           - Localization Applications: blog/localization/applications.md
       - Imaging:
           - blog/imaging/index.md
-          - Imaging Applications: blog/imaging/applications.md
+          - Radar Imaging Basics: blog/imaging/radar-imaging-basics.md
+          - The Radar Data Cube: blog/imaging/radar-data-cube.md
+          - Synthetic Aperture Radar (SAR): blog/imaging/sar.md
+          - Inverse SAR (ISAR): blog/imaging/isar.md
+          - Image Formation Methods: blog/imaging/image-formation.md
+          - MIMO Radar and Virtual Arrays: blog/imaging/mimo-virtual-arrays.md
+          - Near-Field Imaging and Resolution: blog/imaging/near-field-imaging.md
+          - Angle–Doppler Imaging: blog/imaging/angle-doppler-imaging.md
+          - Near-Field Imaging Applications: blog/imaging/applications.md
   - Research Papers: papers.md
   - Videos: videos.md
   - Simulation Codes: codes.md
