@@ -34,8 +34,14 @@ def rayleigh_distance(D, lam):
     return 2 * D**2 / lam
 
 
-def fresnel_reactive_limit(D, lam):
-    """Inner boundary of the radiative near field: 0.62 sqrt(D^3 / lambda)."""
+def reactive_limit(lam):
+    """Inner boundary of the radiative near field for an array of small elements: lambda/2."""
+    return lam / 2
+
+
+def fresnel_distance(D, lam):
+    """Classical Fresnel distance 0.62 sqrt(D^3/lambda): where the Fresnel (parabolic)
+    approximation becomes accurate for a single aperture antenna. Not a reactive boundary for arrays."""
     return 0.62 * np.sqrt(D**3 / lam)
 
 

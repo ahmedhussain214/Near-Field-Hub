@@ -69,7 +69,7 @@
       const fg = cssVar("--md-default-fg-color", "#222");
       const acc = cssVar("--md-primary-fg-color", "#3f51b5");
       const lam = C0 / state.f, D = state.D, r = 10 ** state.logr;
-      const RD = 2 * D * D / lam, RF = 0.62 * Math.sqrt(D ** 3 / lam);
+      const RD = 2 * D * D / lam, RR = lam / 2;
       const sMax = Math.sqrt(r * r + D * D / 4) - r;         // sagitta at the edge [m]
       const phaseDeg = 360 * sMax / lam;
 
@@ -117,10 +117,10 @@
       ctx.textAlign = "left";
       ctx.fillText("source → (at r, off-canvas to the right)", W - 270, 22);
 
-      const region = r < RF ? "reactive near field" : r < RD ? "radiative near field (Fresnel)" : "far field (Fraunhofer)";
+      const region = r < RR ? "reactive near field" : r < RD ? "radiative near field" : "far field";
       const ok = phaseDeg <= 22.5;
       readout.innerHTML =
-        `λ = <b>${fmt(lam * 1000, "mm")}</b> &nbsp;·&nbsp; 0.62√(D³/λ) = <b>${fmt(RF, "m")}</b> &nbsp;·&nbsp; ` +
+        `λ = <b>${fmt(lam * 1000, "mm")}</b> &nbsp;·&nbsp; radiative near field from λ/2 = <b>${fmt(RR * 1000, "mm")}</b> &nbsp;·&nbsp; ` +
         `2D²/λ = <b>${fmt(RD, "m")}</b><br>` +
         `Max phase deviation from a plane at the edge: <b>${fmt(phaseDeg, "°")}</b> ` +
         `(${ok ? "≤" : ">"} 22.5° = π/8) &nbsp;→&nbsp; <span class="nf-badge ${r < RD ? "nf-nf" : "nf-ff"}">${region}</span>`;

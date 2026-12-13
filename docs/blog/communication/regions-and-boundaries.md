@@ -13,7 +13,7 @@ description: Classical and communication-oriented definitions of where the near 
 
 ## 1. Classical boundaries recap
 
-*Reactive limit $0.62\sqrt{D^3/\lambda}$ and Rayleigh distance $2D^2/\lambda$ (see the Introduction).*
+*Reactive limit $\lambda/2$ for arrays, the Fresnel distance (where the Fresnel approximation becomes accurate) and the Rayleigh distance $2D^2/\lambda$ (see the Introduction).*
 
 ## 2. Performance-based boundaries
 

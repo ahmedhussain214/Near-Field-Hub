@@ -68,7 +68,7 @@ Truncating at different orders gives the three standard models:
 
     $$ r_n - r = \sqrt{r^2 + y_n^2 - 2 r y_n \sin\theta} \;-\; r $$
 
-    No approximation. Valid everywhere outside the reactive region (up to amplitude effects, see §6).
+    No approximation. Valid everywhere beyond about $\lambda/2$ from the elements (up to amplitude effects, see §6).
 
 === "Fresnel (parabolic)"
 
@@ -129,10 +129,11 @@ This is the **Rayleigh** (or Fraunhofer) distance. The figure checks it numerica
       tolerance the planar model already holds beyond $2D^2\cos^2\theta/\lambda$. Toward endfire
       the curvature seen by the array shrinks, and the higher-order terms take over.
     - Similarly, the **Fresnel** model is accurate as long as the *third-order* term causes less than
-      $\pi/8$ of phase error. Working that bound out for a classical aperture antenna gives the familiar
-      inner boundary $0.62\sqrt{D^3/\lambda}$ of the radiative near field. For phased arrays steered
-      off-axis, recent analyses report larger values, so treat the constant as convention-dependent
-      (see the [reading list](../../papers.md#foundations-electromagnetics)).
+      $\pi/8$ of phase error. For a classical aperture antenna this gives the textbook
+      $0.62\sqrt{D^3/\lambda}$; for phased arrays steered off-axis, recent analyses report about
+      $1.75\sqrt{D^3/\lambda}$. This *Fresnel distance* only says where the **approximation** becomes
+      accurate. For arrays the radiative near field itself starts at about $\lambda/2$ (see
+      [Basics](basics.md#2-the-three-field-regions)), so closer in we use the exact model.
     - The tolerance $\pi/8$ is a convention. Communication-oriented works define boundaries from
       *performance* metrics such as beamforming gain loss instead (see
       [Regions & Boundaries](../communication/regions-and-boundaries.md)).

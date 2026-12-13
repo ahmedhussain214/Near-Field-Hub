@@ -8,8 +8,9 @@ description: What the radiative near field is, where it begins and ends, and why
 <span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 10 min read &nbsp; · &nbsp; **Category:** Introduction
 
 !!! abstract "In this post"
-    - The three regions around any radiating aperture: reactive near field, radiative near field, far field
-    - The boundary distances $0.62\sqrt{D^3/\lambda}$ and $2D^2/\lambda$, with numbers for real systems
+    - The three regions around an antenna array: reactive near field, radiative near field, far field
+    - The boundary distances $\lambda/2$ and $2D^2/\lambda$, with numbers for real systems
+    - Why the classical $0.62\sqrt{D^3/\lambda}$ boundary does not apply to arrays
     - Why extremely large arrays and higher frequencies put everyday users in the near field
     - What changes physically and what it lets us do
 
@@ -37,25 +38,43 @@ users, targets and scatterers increasingly sit inside it.
 
 ## 2. The three field regions
 
-Around any radiating aperture of largest dimension $D$, the space is conventionally divided into three regions[^balanis]:
+Around an antenna array of largest dimension (aperture) $D$, the space is divided into three regions[^balanis]:
 
 <figure markdown>
 ![Field regions](../../assets/figures/fig_regions.png){ width="720" }
-<figcaption>Field regions around a radiating aperture. Wavefronts are curved (spherical) in the radiative near field and approximately flat (planar) in the far field.</figcaption>
+<figcaption>Field regions around an antenna array. The reactive region hugs the elements (within about λ/2), wavefronts are curved (spherical) in the radiative near field, and approximately flat (planar) in the far field.</figcaption>
 </figure>
 
 | Region | Distance $r$ from the aperture | What dominates |
 |---|---|---|
-| **Reactive near field** | $r < 0.62\sqrt{D^3/\lambda}$ | Stored (evanescent) energy. E and H are not in phase and do not fall off as $1/r$. |
-| **Radiative near field** (Fresnel region) | $0.62\sqrt{D^3/\lambda} \le r < 2D^2/\lambda$ | Radiating fields with **spherical wavefronts**. The angular field distribution still depends on $r$. |
+| **Reactive near field** | $r < \lambda/2$ (from the elements) | Stored (evanescent) energy. E and H are not in phase and do not fall off as $1/r$. |
+| **Radiative near field** | $\lambda/2 \le r < 2D^2/\lambda$ | Radiating fields with **spherical wavefronts**. The angular field distribution still depends on $r$. |
 | **Far field** (Fraunhofer region) | $r \ge 2D^2/\lambda$ | Locally **planar wavefronts**. The radiation pattern no longer depends on $r$. |
 
-!!! note "Fine print"
-    The far-field boundary $2D^2/\lambda$ is defined by a *phase-error tolerance* ($\pi/8$, derived in
-    the [next post](wavefront-propagation.md)). It also assumes $r \gg D$ and $r \gg \lambda$. For
-    electrically small antennas ($D \lesssim \lambda$) the reactive boundary is usually quoted as
-    $\lambda/2\pi$ instead. These boundaries are not sharp physical walls. They mark where a given
-    approximation stops being accurate.
+!!! note "Why $\lambda/2$ and not $0.62\sqrt{D^3/\lambda}$?"
+    Antenna textbooks quote $0.62\sqrt{D^3/\lambda}$ as the inner edge of the radiative near field.
+    That value comes from asking when the **Fresnel (second-order) approximation** of the phase is
+    accurate across a single, continuous aperture antenna. It is a statement about an *approximation*,
+    not about where reactive energy is stored, and it does not carry over to arrays:
+
+    - An array is built from **small elements** (typically $\lambda/2$ or less), each of which is
+      electrically small. The reactive (evanescent) fields are confined to the immediate surroundings of
+      each element, within roughly half a wavelength (some authors use $\lambda/2\pi$), not to a region
+      that grows with the size of the whole array.
+    - For phased arrays the Fresnel approximation itself behaves differently, especially for off-axis
+      directions. Recent analyses find the distance where it becomes accurate to be about
+      $1.75\sqrt{D^3/\lambda}$ rather than $0.62\sqrt{D^3/\lambda}$, and that the non-radiating
+      distance of an array lies below $\lambda/2$ (Monemi *et al.*, see the
+      [reading list](../../papers.md#foundations-electromagnetics)).
+
+    We therefore take **$\lambda/2$** as the inner edge of the radiative near field throughout this site.
+    Between $\lambda/2$ and the Fresnel distance the fields are still radiating; only the Fresnel
+    (parabolic) model loses accuracy there, so we use the exact spherical model (see
+    [Wavefront Propagation](wavefront-propagation.md)).
+
+    The far-field boundary $2D^2/\lambda$ is likewise defined by a *phase-error tolerance* ($\pi/8$,
+    derived in the next post) and assumes $r \gg D$ and $r \gg \lambda$. None of these boundaries are
+    sharp physical walls.
 
 This site is about the **radiative near field**: the fields still propagate and carry energy away,
 as in the far field, but the wavefront curvature across the aperture can no longer be ignored.
@@ -79,7 +98,7 @@ The grey band marks typical indoor and small-cell link distances (1–200 m).
 
 A half-metre array at 28 GHz has a Rayleigh distance of about **47 m**, larger than a typical
 mmWave cell radius. Most users in that cell are in the **radiative near field**, while the reactive
-region (about 2 m here) is usually irrelevant for communication.
+region extends only about $\lambda/2 \approx 5$ mm from the elements and plays no role in communication.
 
 ## 4. What changes in the radiative near field?
 
@@ -106,8 +125,10 @@ These differences are why the rest of the tutorial exists:
 
 ## 5. Key takeaways
 
-- The radiative near field lies between $0.62\sqrt{D^3/\lambda}$ and $2D^2/\lambda$. There, waves
+- For an array, the radiative near field extends from about $\lambda/2$ to $2D^2/\lambda$. There, waves
   propagate but wavefronts are visibly curved across the aperture.
+- The textbook $0.62\sqrt{D^3/\lambda}$ marks where the Fresnel approximation becomes accurate for a
+  single aperture. It is not a reactive boundary for arrays.
 - The Rayleigh distance scales as $D^2 f$, so XL-MIMO at mmWave/sub-THz puts typical users inside it.
 - Spherical wavefronts make the channel depend on distance as well as angle. That brings beam
   focusing, distance-based multiplexing, extra degrees of freedom and single-array localization.
