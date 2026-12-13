@@ -211,7 +211,7 @@
     const f = 28e9, lam = C0 / f, k = 2 * Math.PI / lam, d = lam / 2;
     const W = 760, H = 570, DPR = 2, PADL = 46, PADB = 26, PW = W - PADL - 8, PH = H - PADB - 8;
     const DBMIN = -25, NS = [32, 64, 128], FMIN = 1.0, SINF = 985;   // slider: log F up to 10 R_D, then infinity
-    let X0 = 0, X1 = 12, Y0 = -4.5, Y1 = 4.5;                        // map extent in metres (zooms with F)
+    let X0 = 0, X1 = 8.1, Y0 = -0.4, Y1 = 5.6;                        // map extent in metres (zooms with F)
     const LUT = 4096, COS = new Float32Array(LUT), SIN = new Float32Array(LUT);
     for (let q = 0; q < LUT; q++) { COS[q] = Math.cos(2 * Math.PI * q / LUT); SIN[q] = Math.sin(2 * Math.PI * q / LUT); }
     const state = { iN: 2, th: 20, F: 4, play: null };
@@ -223,9 +223,9 @@
     const canvas = el("canvas", { width: W * DPR, height: H * DPR, class: "nf-canvas nf-click" });
     const readout = el("div", { class: "nf-readout" });
     const fLabel = F => !isFinite(F) ? "∞ (steering)" : `${fmt(F, "m")} = ${fmt(F / RDof())} R<sub>D</sub>`;
-    const sT = slider("Angle θ", -60, 60, 1, state.th, (v, o) => { stop(); state.th = v; o.textContent = v + "°"; render(1); });
-    const sF = slider("Focal distance F", 0, 1000, 1, 0, (v, o) => { stop(); state.F = s2F(v); o.innerHTML = fLabel(state.F); render(1); });
-    const sN = slider("Elements N", 0, NS.length - 1, 1, state.iN, (v, o) => { stop(); state.iN = v; o.textContent = NS[v]; if (isFinite(state.F)) state.F = Math.min(state.F, FTOP()); syncSliders(); render(1); });
+    const sT = slider("Angle θ", 0, 90, 1, state.th, (v, o) => { stop(); state.th = v; o.textContent = v + "°"; schedule(); });
+    const sF = slider("Focal distance F", 0, 1000, 1, 0, (v, o) => { stop(); state.F = s2F(v); o.innerHTML = fLabel(state.F); schedule(); });
+    const sN = slider("Elements N", 0, NS.length - 1, 1, state.iN, (v, o) => { stop(); state.iN = v; o.textContent = NS[v]; if (isFinite(state.F)) state.F = Math.min(state.F, FTOP()); syncSliders(); schedule(); });
     sF.inp.value = F2s(state.F); sT.out.textContent = state.th + "°"; sF.out.innerHTML = fLabel(state.F); sN.out.textContent = NS[state.iN];
     const bSteer = el("button", { class: "md-button nf-btn", type: "button" }, ["▶ Sweep the angle (steering)"]);
     const bFocus = el("button", { class: "md-button nf-btn", type: "button" }, ["▶ Sweep the focus (focusing)"]);
@@ -238,14 +238,19 @@
 
     const ctx = canvas.getContext("2d"); ctx.scale(DPR, DPR);
     const px = x => PADL + (x - X0) / (X1 - X0) * PW, py = y => 8 + (Y1 - y) / (Y1 - Y0) * PH;
+    // upper quarter-plane: the array sits near the bottom-left corner, angles 0-90 degrees
     function setExtent() {
-      if (isFinite(state.F)) X1 = Math.max(8, 1.45 * state.F);
-      Y1 = X1 * PH / PW / 2; Y0 = -Y1;
+      if (isFinite(state.F)) { const R = Math.max(6, 1.35 * state.F); Y1 = 0.93 * R; Y0 = -0.07 * R; X1 = R * PW / PH; }
+    }
+    let raf = 0, tFull = 0;
+    function schedule() {                       // quick preview now, full resolution when input pauses
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(3); });
+      clearTimeout(tFull); tFull = setTimeout(() => render(1), 220);
     }
     function niceStep(span) { const r = span / 6, p = Math.pow(10, Math.floor(Math.log10(r))), m = r / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
     const mfmt = v => Math.abs(v) >= 1000 ? (+(v / 1000).toPrecision(3)) + " km" : (Math.abs(v) < 1e-9 ? "0" : (+v.toPrecision(3)) + " m");
 
-    function stop() { if (state.play) { cancelAnimationFrame(state.play.id); state.play = null; } }
+    function stop() { if (state.play) { cancelAnimationFrame(state.play.id); state.play = null; bSteer.classList.remove("md-button--primary"); bFocus.classList.remove("md-button--primary"); } }
     function syncSliders() {
       sT.inp.value = state.th; sT.out.textContent = Math.round(state.th) + "°";
       sF.inp.value = F2s(state.F); sF.out.innerHTML = fLabel(state.F);
@@ -253,13 +258,14 @@
     function start(kind) {
       if (state.play) cancelAnimationFrame(state.play.id);
       const t0 = performance.now();
-      if (kind === "steer") { state.F = Infinity; } else state.th = Math.max(-40, Math.min(40, state.th));
+      if (kind === "steer") { state.F = Infinity; } else state.th = Math.min(70, state.th);
+      (kind === "steer" ? bSteer : bFocus).classList.add("md-button--primary");
       state.play = { kind, id: 0 };
       const step = now => {
         const s = (now - t0) / 1000;
-        if (kind === "steer") { state.th = 50 * Math.sin(s * 0.7); }
+        if (kind === "steer") { state.th = 45 - 45 * Math.cos(s * 0.6); }
         else { const a = 0.5 - 0.5 * Math.cos(s * 0.6); state.F = 1.2 * Math.pow(FTOP() / 1.2, a); }
-        syncSliders(); render(2);
+        syncSliders(); render(3);
         if (state.play && root.isConnected) state.play.id = requestAnimationFrame(step);
       };
       state.play.id = requestAnimationFrame(step);
@@ -332,9 +338,9 @@
       for (const [R0, lab, col] of [[Fmax, "Fₘₐₓ", "rgba(255,255,255,.8)"], [RD, "Rayleigh 2D²/λ", "rgba(255,210,120,.95)"]]) {
         if (R0 > X1 * 1.6) continue;
         ctx.setLineDash([3, 5]); ctx.strokeStyle = col; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.arc(px(0), py(0), R0 / (X1 - X0) * PW, -Math.PI / 2.2, Math.PI / 2.2); ctx.stroke(); ctx.setLineDash([]);
-        const a = -0.5, lx = px(R0 * Math.cos(a)), ly = py(R0 * Math.sin(a));
-        if (lx < W - 60 && ly < H - PADB - 10) { ctx.fillStyle = col; ctx.textAlign = "left"; ctx.fillText(lab, lx + 4, ly); }
+        ctx.beginPath(); ctx.arc(px(0), py(0), R0 / (X1 - X0) * PW, -Math.PI / 2, 0.02); ctx.stroke(); ctx.setLineDash([]);
+        const a = 0.06, lx = px(R0 * Math.cos(a)), ly = py(R0 * Math.sin(a));
+        if (lx < W - 90) { ctx.fillStyle = col; ctx.textAlign = "left"; ctx.fillText(lab, lx + 4, ly - 8); }
       }
       ctx.restore();
       let title, body;
@@ -364,7 +370,7 @@
       const st = niceStep(X1);
       for (let xm = 0; xm <= X1 + 1e-9; xm += st) { ctx.textAlign = xm === 0 ? "left" : px(xm) > W - 30 ? "right" : "center"; ctx.fillText(mfmt(xm), px(xm), H - 12); }
       ctx.textAlign = "right";
-      for (let ym = -Math.floor(Y1 / st) * st; ym <= Y1; ym += st) ctx.fillText(mfmt(ym).replace(" km", "k").replace(" m", ""), PADL - 6, py(ym));
+      for (let ym = 0; ym <= Y1; ym += st) ctx.fillText(mfmt(ym).replace(" km", "k").replace(" m", ""), PADL - 6, py(ym));
       const bx0 = W - 8 - 150, by0 = 18;
       roundRect(ctx, bx0 - 10, by0 - 8, 152, 38, 6); ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fill();
       for (let m = 0; m < 130; m++) { const c = cmap(m / 129); ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; ctx.fillRect(bx0 + m, by0, 1.5, 9); }
@@ -372,7 +378,7 @@
       ctx.textAlign = "right"; ctx.fillText("0 dB", bx0 + 130, by0 + 20);
 
       readout.innerHTML = `<b>${title}.</b> ${body}<br>` +
-        `N = <b>${N}</b>, aperture D = <b>${fmt(D, "m")}</b> · beamwidth ≈ <b>${fmt(0.886 * lam / (D * Math.cos(tht)) * 180 / Math.PI, "°")}</b> · ` +
+        (Math.cos(tht) < 0.1 ? "<i>Near endfire (θ → 90°) the array looks very short, so the beam is wide and the formulas below break down.</i><br>" : "") + `N = <b>${N}</b>, aperture D = <b>${fmt(D, "m")}</b> · beamwidth ≈ <b>${fmt(0.886 * lam / (D * Math.cos(tht)) * 180 / Math.PI, "°")}</b> · ` +
         `focusing works up to F<sub>max</sub> ≈ <b>${fmt(Fmax, "m")}</b> · Rayleigh distance R<sub>D</sub> = <b>${fmt(RD, "m")}</b>`;
     }
     canvas.addEventListener("click", ev => {
@@ -381,11 +387,11 @@
       const y = Y1 - ((ev.clientY - rect.top) / rect.height * H - 8) / PH * (Y1 - Y0);
       if (x > 0.4 && x <= X1 && y >= Y0 && y <= Y1) {
         if (state.play) { cancelAnimationFrame(state.play.id); state.play = null; }
-        state.th = Math.max(-60, Math.min(60, Math.round(Math.atan2(y, x) * 180 / Math.PI)));
-        state.F = Math.min(FTOP(), Math.max(FMIN, Math.hypot(x, y))); syncSliders(); render(1);
+        state.th = Math.max(0, Math.min(90, Math.round(Math.atan2(y, x) * 180 / Math.PI)));
+        state.F = Math.min(FTOP(), Math.max(FMIN, Math.hypot(x, y))); stop(); syncSliders(); render(1);
       }
     });
-    const mo = new MutationObserver(() => render(1));
+    const mo = new MutationObserver(() => schedule());
     mo.observe(document.body, { attributes: true, attributeFilter: ["data-md-color-scheme"] });
     render(1);
   }

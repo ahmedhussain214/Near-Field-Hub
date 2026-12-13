@@ -1,6 +1,6 @@
 ---
-title: Beam Depth
-description: The shape of a near-field focal spot in 3D: beamwidth across the beam, beam depth along it, and the distance beyond which focusing stops working.
+title: "Beam Depth"
+description: "The shape of a near-field focal spot in 3D: beamwidth across the beam, beam depth along it, and the distance beyond which focusing stops working."
 ---
 
 # Beam Depth

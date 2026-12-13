@@ -1,6 +1,6 @@
 ---
-title: Visibility Regions
-description: Spatial non-stationarity: when users and scatterers are visible to only part of a very large array.
+title: "Visibility Regions"
+description: "Spatial non-stationarity: when users and scatterers are visible to only part of a very large array."
 ---
 
 # Visibility Regions

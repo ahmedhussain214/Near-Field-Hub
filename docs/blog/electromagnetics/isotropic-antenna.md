@@ -1,6 +1,6 @@
 ---
-title: Fields of an Isotropic Antenna
-description: The idealised point source: its spherical-wave field, power density, and why it is the building block of array models.
+title: "Fields of an Isotropic Antenna"
+description: "The idealised point source: its spherical-wave field, power density, and why it is the building block of array models."
 ---
 
 # Fields of an Isotropic Antenna
