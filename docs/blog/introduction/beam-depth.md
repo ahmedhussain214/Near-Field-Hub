@@ -101,7 +101,7 @@ $2D^2/\lambda \approx 348$ m, so $F_{\max} \approx 50$ m at broadside):
 
 <figure markdown>
 ![Beam depth profiles](../../assets/figures/fig_beam_depth_profiles.png){ width="700" }
-<figcaption>Exact gain along range for three focal distances. Shaded bands: the 3-dB interval predicted by the closed form. Code: <a href="../../../code/beam_depth.py">beam_depth.py</a>.</figcaption>
+<figcaption>Exact gain along range for three focal distances. Shaded bands: the 3-dB interval predicted by the closed form.</figcaption>
 </figure>
 
 | Focal distance F | Closed form $[r_{\text{near}}, r_{\text{far}}]$ | Exact simulation | 3-dB depth |

@@ -11,7 +11,7 @@ import sys
 import os
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.patches import Wedge, Rectangle
+from matplotlib.patches import Rectangle
 
 from nf_common import wavelength, rayleigh_distance, reactive_limit, fresnel_distance, style, PALETTE
 
@@ -21,44 +21,72 @@ style()
 
 # --------------------------------------------------------------------------
 # 1) Schematic of the three field regions (not to scale)
+#    Layout rule: every line stays inside |y| <= 1.75; all text lives in the
+#    header strip (y > 2.1) or below the distance axis (y < -2.4), so no label
+#    ever touches a line.
 # --------------------------------------------------------------------------
-fig, ax = plt.subplots(figsize=(9, 4.2))
-ax.set_xlim(0, 10)
-ax.set_ylim(-3.2, 3.2)
+from matplotlib.patches import FancyArrowPatch
+
+fig, ax = plt.subplots(figsize=(10, 5.0))
+ax.set_xlim(-1.3, 10.2)
+ax.set_ylim(-3.35, 3.35)
 ax.set_aspect("equal")
 ax.axis("off")
 
-R1, R2, R3 = 0.55, 5.2, 9.6
-cols = ["#ffcdd2", "#c5cae9", "#e0f2f1"]
-for (r_in, r_out, c) in [(0, R2, cols[1]), (R2, R3, cols[2])]:
-    ax.add_patch(Wedge((0, 0), r_out, -90, 90, width=r_out - r_in, color=c, ec="none"))
-# reactive region: a thin layer hugging every element of the array (about lambda/2 thick)
-from matplotlib.patches import FancyBboxPatch
-ax.add_patch(FancyBboxPatch((-0.12, -1.0), 0.47, 2.0, boxstyle="round,pad=0.05,rounding_size=0.18",
-                            color=cols[0], ec="none", zorder=1))
+XR, XB, XE = 0.38, 5.4, 10.0          # reactive edge, Rayleigh boundary, plot end
+YB = 1.95                              # half-height of the coloured bands
+C_REA, C_RNF, C_FF = "#fde0e3", "#e3e6f7", "#e0f2f0"
+INK, MUTED = "#1f2a37", "#5b6472"
 
-# antenna aperture
-ax.add_patch(Rectangle((-0.12, -0.9), 0.24, 1.8, color="#263238", zorder=2))
-ax.text(-0.15, 1.15, "aperture $D$", ha="left", fontsize=10)
+ax.add_patch(Rectangle((0.0, -YB), XR, 2 * YB, color=C_REA, ec="none", zorder=0))
+ax.add_patch(Rectangle((XR, -YB), XB - XR, 2 * YB, color=C_RNF, ec="none", zorder=0))
+ax.add_patch(Rectangle((XB, -YB), XE - XB, 2 * YB, color=C_FF, ec="none", zorder=0))
 
-# wavefronts: curved in near field, flat-ish in far field
+# antenna array: a column of small elements
+ys = np.linspace(-1.35, 1.35, 10)
+for yy in ys:
+    ax.add_patch(Rectangle((-0.11, yy - 0.09), 0.22, 0.18, color=INK, zorder=3))
+ax.plot([0, 0], [-1.45, 1.45], color=INK, lw=1.0, zorder=2)
+
+# aperture dimension on the left of the array
+ax.annotate("", xy=(-0.45, -1.44), xytext=(-0.45, 1.44),
+            arrowprops=dict(arrowstyle="<->", color=MUTED, lw=1.1))
+ax.text(-0.72, 0, "aperture $D$", rotation=90, ha="center", va="center", fontsize=11, color=INK)
+
+# wavefronts: spherical arcs in the radiative near field, plane fronts in the far field
 for rr in np.linspace(1.6, 4.8, 5):
-    t = np.linspace(-0.55, 0.55, 80)
-    ax.plot(rr * np.cos(t), rr * np.sin(t), color=PALETTE[0], lw=1.2, alpha=0.8)
-for xx in np.linspace(6.0, 9.0, 4):
-    ax.plot([xx, xx], [-1.9, 1.9], color=PALETTE[2], lw=1.2, alpha=0.8)
+    half = min(np.deg2rad(58), np.arcsin(min(1.0, 1.7 / rr)))
+    t = np.linspace(-half, half, 120)
+    ax.plot(rr * np.cos(t), rr * np.sin(t), color=PALETTE[0], lw=1.6, alpha=0.9, zorder=2)
+for xx in np.linspace(6.1, 9.4, 5):
+    ax.plot([xx, xx], [-1.7, 1.7], color=PALETTE[2], lw=1.6, alpha=0.9, zorder=2)
 
-ax.annotate("reactive near field:\nthin layer within ~λ/2\nof the elements", xy=(0.32, -0.6), xytext=(0.25, -2.95),
-            fontsize=9, ha="left", arrowprops=dict(arrowstyle="->", color="#c62828"), color="#c62828")
-ax.text((R1 + R2) / 2 + 1.5, -2.6, "radiative near field\nspherical wavefronts",
-        ha="center", fontsize=10)
-ax.text((R2 + R3) / 2, -2.6, "far field\n(Fraunhofer region)\nplanar wavefronts", ha="center", fontsize=10)
+# boundaries (dashed), kept inside the bands
+for xb in (XR, XB):
+    ax.plot([xb, xb], [-YB, YB], ls=(0, (4, 3)), color="#455a64", lw=1.1, zorder=2)
 
-for r, lab in [(0.4, r"$\lambda/2$"), (R2, r"$2D^2/\lambda$")]:
-    ax.annotate(lab, xy=(r, 0), xytext=(r, 2.55), ha="center", fontsize=11,
-                arrowprops=dict(arrowstyle="-", ls="--", color="#455a64"))
-ax.set_title("Field regions around an antenna array (not to scale)", fontsize=12)
-fig.savefig(os.path.join(out, "fig_regions.png"))
+# header strip above the bands: region names, centred over their own band
+def header(x, title, sub, desc, color=INK):
+    ax.text(x, 3.05, title, ha="center", va="center", fontsize=11.5, color=color, fontweight="bold")
+    if sub:
+        ax.text(x, 2.68, sub, ha="center", va="center", fontsize=10, color=color)
+    ax.text(x, 2.28, desc, ha="center", va="center", fontsize=9.5, color=MUTED, style="italic")
+
+header(XR / 2, "Reactive", "near field", "< λ/2", color="#b71c1c")
+header((XR + XB) / 2 + 0.25, "Radiative near field", "(Fresnel region)", "spherical wavefronts: angle and distance")
+header((XB + XE) / 2, "Far field", "(Fraunhofer region)", "planar wavefronts: angle only")
+
+# distance axis with the two boundary ticks
+ya = -2.35
+ax.add_patch(FancyArrowPatch((0, ya), (XE + 0.1, ya), arrowstyle="-|>", mutation_scale=12,
+                             color=INK, lw=1.2))
+ax.text(XE + 0.1, ya - 0.3, "distance $r$", ha="right", va="top", fontsize=10.5, color=INK)
+for xb, lab in [(XR, r"$\lambda/2$"), (XB, r"$2D^2/\lambda$")]:
+    ax.plot([xb, xb], [ya - 0.09, ya + 0.09], color=INK, lw=1.2)
+    ax.text(xb, ya - 0.22, lab, ha="center", va="top", fontsize=12, color=INK)
+
+ax.text(XE, -3.3, "not to scale", ha="right", va="bottom", fontsize=8.5, color=MUTED, style="italic")
+fig.savefig(os.path.join(out, "fig_regions.png"), dpi=200)
 plt.close(fig)
 
 # --------------------------------------------------------------------------
@@ -67,17 +95,27 @@ plt.close(fig)
 D = np.linspace(0.05, 2.0, 400)  # aperture [m]
 bands = [(3.5e9, "3.5 GHz"), (28e9, "28 GHz"), (100e9, "100 GHz"), (300e9, "300 GHz")]
 
-fig, ax = plt.subplots(figsize=(7.5, 4.6))
-for f, lab in bands:
-    ax.semilogy(D, rayleigh_distance(D, wavelength(f)), lw=2.2, label=lab)
-ax.axhspan(1, 200, color="#9e9e9e", alpha=0.10)
-ax.text(0.08, 120, "typical cell / room distances", fontsize=9, color="#424242")
+fig, ax = plt.subplots(figsize=(8.2, 4.8))
+ax.axhspan(1, 200, color="#9e9e9e", alpha=0.12, lw=0, zorder=0)
+for i, (f, lab) in enumerate(bands):
+    rd = rayleigh_distance(D, wavelength(f))
+    ax.semilogy(D, rd, lw=2.4, color=PALETTE[i], zorder=3)
+    # direct label at the right end of each curve (replaces the legend)
+    ax.text(D[-1] + 0.04, rd[-1], lab, va="center", ha="left", fontsize=10.5,
+            color=PALETTE[i], fontweight="bold")
+# band label placed where no curve passes (bottom-right of the shaded band)
+ax.text(1.97, 1.35, "typical cell / room distances (1–200 m)", ha="right", va="bottom",
+        fontsize=9.5, color="#424242", zorder=4)
+ax.set_xlim(0, 2.42)
+ax.set_xticks(np.arange(0, 2.01, 0.25))
+ax.spines["bottom"].set_bounds(0, 2.0)
+ax.set_ylim(1e-2, 1e5)
 ax.set_xlabel("Array aperture $D$ [m]")
 ax.set_ylabel(r"Rayleigh distance $2D^2/\lambda$ [m]")
-ax.set_ylim(1e-2, 1e5)
-ax.set_title("Larger arrays + higher frequencies push users into the near field")
-ax.legend(title="carrier", loc="lower right")
-fig.savefig(os.path.join(out, "fig_rayleigh_vs_aperture.png"))
+ax.grid(True, axis="y", which="major", alpha=0.3)
+ax.grid(False, axis="x")
+ax.set_title("Larger arrays and higher frequencies push users into the near field", fontsize=12)
+fig.savefig(os.path.join(out, "fig_rayleigh_vs_aperture.png"), dpi=200)
 plt.close(fig)
 
 # --------------------------------------------------------------------------

@@ -93,7 +93,7 @@ The normalised beamforming gain is $|\mathbf{a}(\theta)^H\mathbf{b}(r,\theta)|^2
 
 <figure markdown>
 ![Far-field beam on a near-field user](../../assets/figures/fig_arv_correlation.png){ width="620" }
-<figcaption>Normalised gain of a far-field beam aimed at the correct angle, against user distance. N = 128, d = λ/2, 28 GHz (D = 68 cm, 2D²/λ ≈ 86 m). Code: <a href="../../../code/array_response.py">array_response.py</a>.</figcaption>
+<figcaption>Normalised gain of a far-field beam aimed at the correct angle, against user distance. N = 128, d = λ/2, 28 GHz (D = 68 cm, 2D²/λ ≈ 86 m).</figcaption>
 </figure>
 
 Observations:
@@ -142,9 +142,9 @@ generally does not. That matters for codebook and estimator design and is covere
 
 ## 7. Code
 
-The helper module used by every script on this site:
+A minimal Python implementation of both response vectors:
 
-```python title="docs/code/nf_common.py (excerpt)"
+```python
 import numpy as np
 
 def element_positions(N, d):
@@ -169,7 +169,6 @@ g = abs(np.vdot(ff_response(0.0, y, lam), nf_response(10.0, 0.0, y, lam)))**2
 print(f"{10*np.log10(g):.1f} dB")
 ```
 
-Full scripts: [Simulation Codes](../../codes.md).
 
 ## 8. Key takeaways
 

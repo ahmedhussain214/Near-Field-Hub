@@ -58,7 +58,7 @@ pattern is stretched, because $u$ changes more slowly near endfire.
 
 <figure markdown>
 ![Steering patterns](../../assets/figures/fig_steering_patterns.png)
-<figcaption>Left: array factor in dB for N = 16 steered to 0° and 30°, and N = 64 steered to 30°. Right: N = 16 steered to 30° with λ/2 spacing (blue) and λ spacing (orange); the wider spacing produces a full-strength grating lobe at −30°. Code: <a href="../../../code/beam_steering.py">beam_steering.py</a>.</figcaption>
+<figcaption>Left: array factor in dB for N = 16 steered to 0° and 30°, and N = 64 steered to 30°. Right: N = 16 steered to 30° with λ/2 spacing (blue) and λ spacing (orange); the wider spacing produces a full-strength grating lobe at −30°.</figcaption>
 </figure>
 
 ### Beamwidth

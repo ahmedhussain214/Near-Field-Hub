@@ -89,7 +89,7 @@ The figure compares the three models for a 128-element half-wavelength array at 
 
 <figure markdown>
 ![Phase across the aperture](../../assets/figures/fig_wavefront_phase.png)
-<figcaption>Left: path difference $r_n - r$ in wavelengths. The three curves look almost identical because the linear term dominates. Right: the residual phase error. The planar model is wrong by up to ~300° at the array edges; the Fresnel model by only ~10°. Code: <a href="../../../code/wavefront_phase.py">wavefront_phase.py</a>.</figcaption>
+<figcaption>Left: path difference $r_n - r$ in wavelengths. The three curves look almost identical because the linear term dominates. Right: the residual phase error. The planar model is wrong by up to ~300° at the array edges; the Fresnel model by only ~10°.</figcaption>
 </figure>
 
 !!! info "Why the left plot is misleading"

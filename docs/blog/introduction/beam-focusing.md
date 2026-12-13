@@ -55,7 +55,7 @@ differ most. The array has 256 elements at 28 GHz ($D = 1.37$ m, $2D^2/\lambda \
 
 <figure markdown>
 ![Gain along range](../../assets/figures/fig_focus_range.png){ width="680" }
-<figcaption>Normalised gain along the broadside axis. Each focused beam peaks at its focal distance F and falls off on both sides. The steered beam (dashed) only reaches full gain far away. Code: <a href="../../../code/beam_focusing.py">beam_focusing.py</a>.</figcaption>
+<figcaption>Normalised gain along the broadside axis. Each focused beam peaks at its focal distance F and falls off on both sides. The steered beam (dashed) only reaches full gain far away.</figcaption>
 </figure>
 
 Three things to notice:

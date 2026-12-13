@@ -86,7 +86,7 @@ The grey band marks typical indoor and small-cell link distances (1–200 m).
 
 <figure markdown>
 ![Rayleigh distance vs aperture](../../assets/figures/fig_rayleigh_vs_aperture.png){ width="620" }
-<figcaption>Rayleigh distance $2D^2/\lambda$ against aperture $D$. Code: <a href="../../../code/regions_and_rayleigh.py">regions_and_rayleigh.py</a>.</figcaption>
+<figcaption>Rayleigh distance $2D^2/\lambda$ against aperture $D$.</figcaption>
 </figure>
 
 | Carrier | $\lambda$ | $D = 0.1$ m | $D = 0.5$ m | $D = 1$ m |
