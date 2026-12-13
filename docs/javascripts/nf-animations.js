@@ -211,44 +211,66 @@
     const f = 28e9, lam = C0 / f, k = 2 * Math.PI / lam, d = lam / 2;
     const X0 = 0, X1 = 12, Y0 = -4.5, Y1 = 4.5;          // metres (equal scale in x and y)
     const W = 760, H = 570, DPR = 2, PADL = 40, PADB = 26, PW = W - PADL - 8, PH = H - PADB - 8;
-    const GW = PW, GH = PH, DBMIN = -25;             // one gain sample per screen pixel
-    const NS = [16, 32, 64, 128];
+    const DBMIN = -25, NS = [32, 64, 128], UMAX = 1 / 1.2;   // u = 1/F in 1/m; u = 0 means F = infinity
     const LUT = 4096, COS = new Float32Array(LUT), SIN = new Float32Array(LUT);
     for (let q = 0; q < LUT; q++) { COS[q] = Math.cos(2 * Math.PI * q / LUT); SIN[q] = Math.sin(2 * Math.PI * q / LUT); }
-    const state = { iN: 3, mode: "focus", tx: 4 * Math.cos(0.35), ty: 4 * Math.sin(0.35) };
+    const state = { iN: 2, th: 20, u: 1 / 4, play: null };
 
     const canvas = el("canvas", { width: W * DPR, height: H * DPR, class: "nf-canvas nf-click" });
     const readout = el("div", { class: "nf-readout" });
-    const sN = slider("Elements N", 0, NS.length - 1, 1, state.iN, (v, o) => { state.iN = v; o.textContent = NS[v]; render(); });
-    sN.out.textContent = NS[state.iN];
-    const modeBtns = ["steer", "focus"].map(m => {
-      const b = el("button", { class: "md-button nf-btn", type: "button" }, [m === "steer" ? "Beam steering" : "Beam focusing"]);
-      b.addEventListener("click", () => { state.mode = m; render(); });
-      return b;
-    });
-    root.append(el("div", { class: "nf-controls" }, [...modeBtns, sN.row]), canvas, readout,
-      el("div", { class: "nf-caption" }, ["Click to move the target (+). ULA at x = 0, drawn to scale; 28 GHz, d = λ/2. ",
-        "Colour: normalised array gain in dB (0 dB = full gain). White line: −3 dB contour."]));
+    const fLabel = u => u < 1e-3 ? "∞ (steering)" : fmt(1 / u, "m");
+    const sT = slider("Angle θ", -60, 60, 1, state.th, (v, o) => { stop(); state.th = v; o.textContent = v + "°"; render(1); });
+    const sF = slider("Focal distance F", 0, 1000, 1, 1000 - state.u / UMAX * 1000, (v, o) => { stop(); state.u = (1000 - v) / 1000 * UMAX; o.textContent = fLabel(state.u); render(1); });
+    const sN = slider("Elements N", 0, NS.length - 1, 1, state.iN, (v, o) => { stop(); state.iN = v; o.textContent = NS[v]; render(1); });
+    sT.out.textContent = state.th + "°"; sF.out.textContent = fLabel(state.u); sN.out.textContent = NS[state.iN];
+    const bSteer = el("button", { class: "md-button nf-btn", type: "button" }, ["▶ Sweep the angle (steering)"]);
+    const bFocus = el("button", { class: "md-button nf-btn", type: "button" }, ["▶ Sweep the focus (focusing)"]);
+    bSteer.addEventListener("click", () => start("steer"));
+    bFocus.addEventListener("click", () => start("focus"));
+    root.append(el("div", { class: "nf-controls" }, [sT.row, sF.row, sN.row]),
+      el("div", { class: "nf-controls" }, [bSteer, bFocus]), canvas, readout,
+      el("div", { class: "nf-caption" }, ["Move F to the right end (∞) to steer, or bring it closer to focus. Click the map to place a focal point. ",
+        "ULA at x = 0, drawn to scale; 28 GHz, d = λ/2. Colour: normalised gain in dB (parula); white line: −3 dB contour."]));
 
-    const off = document.createElement("canvas"); off.width = GW; off.height = GH;
-    const octx = off.getContext("2d"), img = octx.createImageData(GW, GH);
     const ctx = canvas.getContext("2d"); ctx.scale(DPR, DPR);
-    const G = new Float32Array(GW * GH);
     const px = x => PADL + (x - X0) / (X1 - X0) * PW, py = y => 8 + (Y1 - y) / (Y1 - Y0) * PH;
 
-    function render() {
+    function stop() { if (state.play) { cancelAnimationFrame(state.play.id); state.play = null; } }
+    function syncSliders() {
+      sT.inp.value = state.th; sT.out.textContent = Math.round(state.th) + "°";
+      sF.inp.value = 1000 - state.u / UMAX * 1000; sF.out.textContent = fLabel(state.u);
+    }
+    function start(kind) {
+      if (state.play) cancelAnimationFrame(state.play.id);
+      const t0 = performance.now();
+      if (kind === "steer") state.u = 0; else state.th = Math.max(-40, Math.min(40, state.th));
+      state.play = { kind, id: 0 };
+      const step = now => {
+        const s = (now - t0) / 1000;
+        if (kind === "steer") { state.th = 50 * Math.sin(s * 0.7); }
+        else { state.u = UMAX * 0.92 * (0.5 - 0.5 * Math.cos(s * 0.8)); }
+        syncSliders(); render(2);
+        if (state.play && root.isConnected) state.play.id = requestAnimationFrame(step);
+      };
+      state.play.id = requestAnimationFrame(step);
+    }
+
+    let img = null, G = null, GWc = 0, GHc = 0;
+    const off = document.createElement("canvas"), octx = off.getContext("2d");
+
+    function render(q) {
       const T = theme();
-      modeBtns.forEach((b, i) => b.classList.toggle("md-button--primary", (i === 0) === (state.mode === "steer")));
-      const N = NS[state.iN], D = (N - 1) * d;
-      const yn = new Float64Array(N);
-      for (let n = 0; n < N; n++) yn[n] = (n - (N - 1) / 2) * d;
-      const yy = yn.map(v => v * v), IL = LUT / (2 * Math.PI);
-      const rt = Math.hypot(state.tx, state.ty), tht = Math.atan2(state.ty, state.tx);
-      const pw = new Float64Array(N);
-      for (let n = 0; n < N; n++) {
-        if (state.mode === "focus") pw[n] = k * (Math.sqrt(rt * rt + yn[n] * yn[n] - 2 * rt * yn[n] * Math.sin(tht)) - rt);
-        else pw[n] = -k * yn[n] * Math.sin(tht);
+      const GW = Math.round(PW / q), GH = Math.round(PH / q);
+      if (GW !== GWc) { off.width = GW; off.height = GH; img = octx.createImageData(GW, GH); G = new Float32Array(GW * GH); GWc = GW; GHc = GH; }
+      const N = NS[state.iN], D = (N - 1) * d, tht = state.th * Math.PI / 180, u = state.u;
+      const yn = new Float64Array(N), yy = new Float64Array(N), pw = new Float64Array(N);
+      for (let n = 0; n < N; n++) { yn[n] = (n - (N - 1) / 2) * d; yy[n] = yn[n] * yn[n]; }
+      if (u < 1e-3) for (let n = 0; n < N; n++) pw[n] = -k * yn[n] * Math.sin(tht);
+      else {
+        const rt = 1 / u;
+        for (let n = 0; n < N; n++) pw[n] = k * (Math.sqrt(rt * rt + yy[n] - 2 * rt * yn[n] * Math.sin(tht)) - rt);
       }
+      const IL = LUT / (2 * Math.PI);
       for (let j = 0; j < GH; j++) {
         const y = Y1 - (j + 0.5) / GH * (Y1 - Y0);
         for (let i = 0; i < GW; i++) {
@@ -257,8 +279,8 @@
           let re = 0, im = 0;
           for (let n = 0; n < N; n++) {
             const ph = pw[n] - k * (Math.sqrt(r2 + yy[n] - rs2 * yn[n]) - r);
-            let q = (ph * IL) % LUT; if (q < 0) q += LUT; q = q | 0;
-            re += COS[q]; im += SIN[q];
+            let qq = (ph * IL) % LUT; if (qq < 0) qq += LUT; qq = qq | 0;
+            re += COS[qq]; im += SIN[qq];
           }
           const g = (re * re + im * im) / (N * N);
           G[j * GW + i] = g;
@@ -268,66 +290,81 @@
       }
       octx.putImageData(img, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(off, PADL, 8, PW, PH);
+      ctx.imageSmoothingEnabled = q > 1; ctx.drawImage(off, PADL, 8, PW, PH);
 
-      // -3 dB contour (marching squares on the gain grid)
+      // -3 dB contour
       const cx = i => PADL + (i + 0.5) / GW * PW, cy = j => 8 + (j + 0.5) / GH * PH;
       ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.lineWidth = 1.6; ctx.beginPath();
-      const lv = 0.5;
       for (let j = 0; j < GH - 1; j++) for (let i = 0; i < GW - 1; i++) {
         const a = G[j * GW + i], b = G[j * GW + i + 1], c = G[(j + 1) * GW + i + 1], e = G[(j + 1) * GW + i];
         const pts = [];
         const edge = (v1, v2, x1, y1, x2, y2) => {
-          if ((v1 >= lv) !== (v2 >= lv)) { const u = (lv - v1) / (v2 - v1); pts.push([x1 + (x2 - x1) * u, y1 + (y2 - y1) * u]); }
+          if ((v1 >= 0.5) !== (v2 >= 0.5)) { const t = (0.5 - v1) / (v2 - v1); pts.push([x1 + (x2 - x1) * t, y1 + (y2 - y1) * t]); }
         };
-        edge(a, b, cx(i), cy(j), cx(i + 1), cy(j));
-        edge(b, c, cx(i + 1), cy(j), cx(i + 1), cy(j + 1));
-        edge(e, c, cx(i), cy(j + 1), cx(i + 1), cy(j + 1));
-        edge(a, e, cx(i), cy(j), cx(i), cy(j + 1));
-        for (let q = 0; q + 1 < pts.length; q += 2) { ctx.moveTo(pts[q][0], pts[q][1]); ctx.lineTo(pts[q + 1][0], pts[q + 1][1]); }
+        edge(a, b, cx(i), cy(j), cx(i + 1), cy(j)); edge(b, c, cx(i + 1), cy(j), cx(i + 1), cy(j + 1));
+        edge(e, c, cx(i), cy(j + 1), cx(i + 1), cy(j + 1)); edge(a, e, cx(i), cy(j), cx(i), cy(j + 1));
+        for (let m = 0; m + 1 < pts.length; m += 2) { ctx.moveTo(pts[m][0], pts[m][1]); ctx.lineTo(pts[m + 1][0], pts[m + 1][1]); }
       }
       ctx.stroke();
 
-      // array (to scale), target, axes
+      // steering direction (dashed ray), array, focal point
+      const L = 20;
+      ctx.save(); ctx.beginPath(); ctx.rect(PADL, 8, PW, PH); ctx.clip();
+      ctx.setLineDash([6, 5]); ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(px(0), py(0)); ctx.lineTo(px(L * Math.cos(tht)), py(L * Math.sin(tht))); ctx.stroke();
+      ctx.setLineDash([]); ctx.restore();
       ctx.fillStyle = "#ffffff"; ctx.fillRect(px(0), py(D / 2), 4, Math.max(2, py(-D / 2) - py(D / 2)));
-      const tx = px(state.tx), ty = py(state.ty);
-      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.moveTo(tx - 9, ty); ctx.lineTo(tx + 9, ty); ctx.moveTo(tx, ty - 9); ctx.lineTo(tx, ty + 9); ctx.stroke();
-      ctx.fillStyle = T.muted; ctx.font = "500 11px Inter, sans-serif"; ctx.textBaseline = "middle";
-      ctx.textAlign = "center";
+      const RD = 2 * D * D / lam, Fmax = 0.144 * RD * Math.cos(tht) ** 2;
+      let title, body;
+      if (u < 1e-3) {
+        title = "Beam steering (F = ∞)";
+        body = "Linear phase across the array: the energy flows along the ray at θ and never stops in range.";
+      } else {
+        const F = 1 / u, fx = px(F * Math.cos(tht)), fy = py(F * Math.sin(tht));
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(fx - 9, fy); ctx.lineTo(fx + 9, fy); ctx.moveTo(fx, fy - 9); ctx.lineTo(fx, fy + 9); ctx.stroke();
+        if (F < Fmax) {
+          const rn = F / (1 + F / Fmax), rf = F / (1 - F / Fmax);
+          title = `Beam focusing at F = ${fmt(F, "m")}`;
+          body = `Curved (lens-like) phase: the energy gathers in a focal spot from ${fmt(rn, "m")} to ${fmt(rf, "m")} and spreads again behind it.`;
+        } else {
+          title = `Focused at F = ${fmt(F, "m")}, beyond F_max ≈ ${fmt(Fmax, "m")}`;
+          body = "The curvature is too weak to close the spot: the beam looks like a steered beam.";
+        }
+      }
+      // label pill
+      ctx.font = "600 13px Inter, sans-serif"; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+      const tw = ctx.measureText(title).width + 20;
+      roundRect(ctx, PADL + 10, 18, tw, 26, 13); ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.fillText(title, PADL + 20, 31);
+      // axes + colour bar
+      ctx.fillStyle = T.muted; ctx.font = "500 11px Inter, sans-serif";
       for (let xm = 0; xm <= X1; xm += 2) { ctx.textAlign = xm === X1 ? "right" : xm === 0 ? "left" : "center"; ctx.fillText(xm + " m", px(xm) + (xm === X1 ? 4 : 0), H - 12); }
       ctx.textAlign = "right";
       for (let ym = -4; ym <= 4; ym += 2) ctx.fillText(ym + "", PADL - 6, py(ym));
-      // colour bar (inside, top right)
       const bx0 = W - 8 - 150, by0 = 18;
       roundRect(ctx, bx0 - 10, by0 - 8, 152, 38, 6); ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fill();
-      for (let q = 0; q < 130; q++) { const c = cmap(q / 129); ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; ctx.fillRect(bx0 + q, by0, 1.5, 9); }
+      for (let m = 0; m < 130; m++) { const c = cmap(m / 129); ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; ctx.fillRect(bx0 + m, by0, 1.5, 9); }
       ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.fillText(DBMIN + " dB", bx0, by0 + 20);
       ctx.textAlign = "right"; ctx.fillText("0 dB", bx0 + 130, by0 + 20);
 
-      // readout
-      const cth = Math.cos(tht), hpbw = 0.886 * lam / (D * cth) * 180 / Math.PI;
-      const RD = 2 * D * D / lam, Fmax = 0.144 * RD * cth * cth;
-      let depth;
-      if (state.mode === "steer") depth = "A steered beam is a beam focused at infinity: it is narrow in angle but does not stop in range.";
-      else if (rt < Fmax) {
-        const rn = rt / (1 + rt / Fmax), rf = rt / (1 - rt / Fmax);
-        depth = `−3 dB spot in range: <b>${fmt(rn, "m")} – ${fmt(rf, "m")}</b> (beam depth ${fmt(rf - rn, "m")}).`;
-      } else depth = `The target is beyond F<sub>max</sub>, so the spot never closes behind it: focusing behaves like steering here.`;
-      readout.innerHTML = `N = <b>${N}</b>, D = <b>${fmt(D, "m")}</b>, target at r = <b>${fmt(rt, "m")}</b>, θ = <b>${fmt(tht * 180 / Math.PI, "°")}</b><br>` +
-        `Width in angle ≈ 0.886λ/(D cos θ) = <b>${fmt(hpbw, "°")}</b> (∝ 1/N) &nbsp;·&nbsp; ` +
-        `F<sub>max</sub> ≈ 0.144·2D²cos²θ/λ = <b>${fmt(Fmax, "m")}</b> (∝ N²)<br>` + depth;
+      readout.innerHTML = `<b>${title}.</b> ${body}<br>` +
+        `N = <b>${N}</b>, aperture D = <b>${fmt(D, "m")}</b> · beamwidth ≈ <b>${fmt(0.886 * lam / (D * Math.cos(tht)) * 180 / Math.PI, "°")}</b> · ` +
+        `focusing works up to F<sub>max</sub> ≈ <b>${fmt(Fmax, "m")}</b>`;
     }
     canvas.addEventListener("click", ev => {
       const rect = canvas.getBoundingClientRect();
       const x = X0 + ((ev.clientX - rect.left) / rect.width * W - PADL) / PW * (X1 - X0);
       const y = Y1 - ((ev.clientY - rect.top) / rect.height * H - 8) / PH * (Y1 - Y0);
-      if (x > 0.4 && x <= X1 && y >= Y0 && y <= Y1) { state.tx = x; state.ty = y; render(); }
+      if (x > 0.4 && x <= X1 && y >= Y0 && y <= Y1) {
+        if (state.play) { cancelAnimationFrame(state.play.id); state.play = null; }
+        state.th = Math.max(-60, Math.min(60, Math.round(Math.atan2(y, x) * 180 / Math.PI)));
+        state.u = Math.min(UMAX, 1 / Math.hypot(x, y)); syncSliders(); render(1);
+      }
     });
-    const mo = new MutationObserver(() => render());
+    const mo = new MutationObserver(() => render(1));
     mo.observe(document.body, { attributes: true, attributeFilter: ["data-md-color-scheme"] });
-    render();
+    render(1);
   }
 
   // ------------------------------------------------------------ bootstrap

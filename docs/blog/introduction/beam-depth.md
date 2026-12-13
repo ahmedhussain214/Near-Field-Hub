@@ -1,6 +1,6 @@
 ---
 title: Beam Depth
-description: How long the focal spot of a near-field beam is, a closed-form 3-dB beam depth for a ULA, and the distance beyond which focusing stops working.
+description: The shape of a near-field focal spot in 3D: beamwidth across the beam, beam depth along it, and the distance beyond which focusing stops working.
 ---
 
 # Beam Depth
@@ -8,90 +8,100 @@ description: How long the focal spot of a near-field beam is, a closed-form 3-dB
 <span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 6 min read &nbsp; · &nbsp; **Category:** Introduction
 
 !!! abstract "In this post"
-    - Definition of the **3-dB beam depth**
-    - A **closed-form** result for a ULA, and the **maximum focusing distance** $F_{\max}$
-    - A check against exact simulation, and what beam depth means in practice
+    - The 3D shape of a focused beam: **beamwidth** across it, **beam depth** along it
+    - Why the spot is longer behind the focus than in front
+    - How far an array can focus: the limit $F_{\max}$
 
     **Assumes:** [Beam Focusing](beam-focusing.md).
 
 ---
 
-## 1. Definition
-
-Focus a beam at distance $F$ and angle $\theta$, and move a receiver along that direction. The normalised gain is
-
-$$
-G(r) = \big|\mathbf{b}(r,\theta)^H\,\mathbf{b}(F,\theta)\big|^2, \qquad G(F) = 1.
-$$
-
-The **3-dB beam depth** is the length of the range interval $[r_{\text{near}}, r_{\text{far}}]$ where $G(r) \ge 1/2$.
-A small depth means a sharp focal spot. An infinite depth means the beam behaves like a steered beam.
-
-## 2. Closed form (ULA, Fresnel approximation)
-
-Both vectors share the angle, so their linear phase terms cancel and only the quadratic term remains. For a
-large array the gain becomes a Fresnel integral of a **single** parameter:
-
-$$
-G(r) \approx \Big|\int_{-1/2}^{1/2} e^{\,j\beta x^2}\,dx\Big|^2,
-\qquad
-\beta = \frac{\pi D^2\cos^2\theta}{\lambda}\,\Big|\frac{1}{r} - \frac{1}{F}\Big| .
-$$
-
-$G$ drops to $1/2$ at $\beta_{3\text{dB}} \approx 10.92$. The 3-dB region is therefore
-$|1/r - 1/F| \le 1/F_{\max}$, with
-
-$$
-\boxed{\,F_{\max} = \frac{\pi D^2\cos^2\theta}{\beta_{3\text{dB}}\,\lambda}\;\approx\; 0.144 \cdot \frac{2D^2\cos^2\theta}{\lambda}\,}
-\qquad
-\boxed{\;\mathrm{BD}_{3\text{dB}} = \frac{2F^2F_{\max}}{F_{\max}^2 - F^2}\;}\quad (F < F_{\max}),
-$$
-
-with edges $r_{\text{near}} = F/(1 + F/F_{\max})$ and $r_{\text{far}} = F/(1 - F/F_{\max})$ (infinite when $F \ge F_{\max}$).
-
-What this says:
-
-- **Depth grows as $F^2$ and shrinks as $D^2$.** For $F \ll F_{\max}$, $\mathrm{BD} \approx 2F^2/F_{\max}$: doubling
-  the focal distance makes the spot about 4× longer; doubling the aperture makes it about 4× shorter.
-- **Focusing has a range limit.** Beyond $F_{\max}$, about 14% of the Rayleigh distance, the gain never drops
-  3 dB behind the target. The useful region for focusing is much smaller than $2D^2/\lambda$.
-- **The spot is asymmetric** and extends further behind the focal point than in front, because the natural
-  variable is $1/r$.
-- **Angle matters.** The effective aperture is $D\cos\theta$, so $F_{\max}$ shrinks by $\cos^2\theta$ off broadside.
-
-## 3. Check against exact simulation
-
-For a 256-element array at 28 GHz ($D = 1.37$ m, $2D^2/\lambda \approx 348$ m, $F_{\max} \approx 50$ m at broadside):
-
-| Focal distance F | Closed form | Exact simulation | 3-dB depth |
-|---|---|---|---|
-| 5 m | 4.55 – 5.55 m | 4.54 – 5.56 m | ≈ 1.0 m |
-| 15 m | 11.5 – 21.4 m | 11.6 – 21.4 m | ≈ 10 m |
-| 40 m | 22.2 – 199 m | 22.3 – 193 m | ≈ 170 m |
+## 1. The focal spot in 3D
 
 <figure markdown>
-![Beam depth vs focal distance](../../assets/figures/fig_beam_depth_vs_focus.png){ width="700" }
-<figcaption>3-dB beam depth against focal distance at broadside and at 45°. Lines: closed form. Circles: exact simulation. The depth diverges at F_max (dotted), which halves at 45° because cos²45° = ½.</figcaption>
+![3D focused beam](../../assets/figures/fig_beam_depth_3d.png)
+<figcaption>A focused beam in 3D. The cone is set by the beamwidths in azimuth (φ<sub>BW</sub>) and elevation (θ<sub>BW</sub>). Along the cone, the energy gathers around the focal distance r<sub>F</sub>; the beam depth is the stretch between r<sub>min</sub> and r<sub>max</sub> where the gain stays within 3 dB of its peak. The glow is computed from the exact focusing profile.</figcaption>
 </figure>
 
-The closed form matches the exact model within a few per cent, except very close to $F_{\max}$ and for focal
-points closer to the array than its own aperture. The constant 0.144 is specific to a linear array; planar and
-circular arrays give different constants (see the [reading list](../../papers.md#beam-focusing-beam-depth)).
+A focused beam has two kinds of size:
 
-## 4. In practice
+- **Beamwidth (across the beam).** As for a steered beam, the energy stays inside a cone whose opening angles
+  are the beamwidths in azimuth, $\varphi_{\text{BW}}$, and elevation, $\theta_{\text{BW}}$. Each is about
+  $0.886\,\lambda/D$ for an aperture $D$ in that plane. At distance $r$ the beam is therefore about
+  $\Delta r_{\text{az}} \approx r\,\varphi_{\text{BW}}$ wide and $\Delta r_{\text{el}} \approx r\,\theta_{\text{BW}}$ tall.
+- **Beam depth (along the beam).** This is new in the near field. The gain rises towards the focal distance
+  $r_F$ and falls again behind it. The **3-dB beam depth** is the length of the region where the gain stays
+  within half of its peak:
+  $$
+  r_{\text{BD}} = r_{\max} - r_{\min}.
+  $$
 
-- **Users per direction.** Each focal spot spans $2/F_{\max}$ in $1/r$, so about $F_{\max}/(2r_{\min})$ users fit
-  along one direction: around 12 for the array above with users beyond 2 m, packed densely near the array.
-- **Range resolution.** Beam depth is the range resolution of a narrowband array, which matters for
-  [sensing](../sensing/index.md) and [localization](../localization/index.md).
-- **Sizing an array.** Focusing at distance $F$ needs $D \gtrsim \sqrt{3.5\,F\lambda}$: about 0.87 m at 28 GHz
-  for $F = 20$ m, but only 0.39 m at 140 GHz.
+So the focal spot is a small 3D volume: narrow across, limited along. A steered beam has the same width but
+**no** limit along the ray.
+
+## 2. Three things to know about beam depth
+
+**It grows quickly with distance.** Close to the array the phase curvature is strong, so a small step in
+distance already breaks the alignment and the spot is short. Further out the curvature is weak and the
+spot stretches. Roughly, doubling the focal distance makes the spot **four times longer**, and doubling the
+aperture makes it **four times shorter**.
+
+**It is asymmetric.** The spot reaches further behind the focus than in front of it,
+$r_F - r_{\min} < r_{\max} - r_F$. The reason is that what matters to the array is the *curvature* of the
+wave, which changes like $1/r$: it changes fast close to the array and slowly far away.
+
+**There is a limit, $F_{\max}$.** Beyond a certain focal distance the gain never drops by half behind the
+target, so the spot never closes and the beam behaves like a steered beam. For a linear array
+
+$$
+F_{\max} \approx 0.144\cdot\frac{2D^2\cos^2\theta}{\lambda},
+$$
+
+about **one seventh of the Rayleigh distance**. The useful region for focusing is much smaller than the
+near field itself.
+
+??? note "The maths: closed-form beam depth for a ULA"
+    Moving along the focusing direction, the linear phase terms cancel and only the quadratic one remains.
+    For a large array the normalised gain becomes a Fresnel integral of one parameter,
+    $$
+    G(r) \approx \Big|\int_{-1/2}^{1/2} e^{\,j\beta x^2}dx\Big|^2,\qquad
+    \beta = \frac{\pi D^2\cos^2\theta}{\lambda}\Big|\frac1r - \frac1{r_F}\Big|,
+    $$
+    which drops to $1/2$ at $\beta \approx 10.92$. The 3-dB region is $|1/r - 1/r_F| \le 1/F_{\max}$, so
+    $$
+    r_{\min} = \frac{r_F}{1 + r_F/F_{\max}},\qquad r_{\max} = \frac{r_F}{1 - r_F/F_{\max}},\qquad
+    r_{\text{BD}} = \frac{2r_F^2F_{\max}}{F_{\max}^2 - r_F^2}\quad(r_F < F_{\max}).
+    $$
+    Check against exact simulation (256 elements, 28 GHz, $D = 1.37$ m, $F_{\max} \approx 50$ m):
+
+    | Focal distance | Closed form | Exact | Beam depth |
+    |---|---|---|---|
+    | 5 m | 4.55 – 5.55 m | 4.54 – 5.56 m | ≈ 1.0 m |
+    | 15 m | 11.5 – 21.4 m | 11.6 – 21.4 m | ≈ 10 m |
+    | 40 m | 22.2 – 199 m | 22.3 – 193 m | ≈ 170 m |
+
+## 3. How it scales
+
+<figure markdown>
+![Beam depth vs focal distance](../../assets/figures/fig_beam_depth_vs_focus.png){ width="680" }
+<figcaption>Beam depth against focal distance for a 256-element array at 28 GHz. Lines: closed form. Circles: exact simulation. The depth explodes as the focus approaches F<sub>max</sub> (dotted), which halves at 45° because the array looks shorter from the side.</figcaption>
+</figure>
+
+## 4. Why it matters
+
+- **Serving users along the same direction.** Two users on the same ray can be served separately only if
+  their spots do not overlap. Because spots are short near the array and long far away, many users fit close
+  by and few far out: around 12 along one direction for the array above, with users beyond 2 m.
+- **Range resolution.** For sensing and localization, beam depth tells how well a single narrowband array can
+  tell distances apart. See [Sensing](../sensing/index.md) and [Localization](../localization/index.md).
+- **Sizing an array.** To focus at 20 m, a 28 GHz array needs an aperture of about 0.9 m; at 140 GHz,
+  about 0.4 m is enough.
 
 ## 5. Key takeaways
 
-- The 3-dB beam depth of a focused ULA beam is $2F^2F_{\max}/(F_{\max}^2 - F^2)$.
-- Focusing works only up to $F_{\max} \approx 0.144\cdot 2D^2\cos^2\theta/\lambda$, about a seventh of the Rayleigh distance.
-- Depth grows quadratically with focal distance and shrinks quadratically with aperture.
+- A focused beam is limited **across** (beamwidth ≈ $\lambda/D$) and **along** (beam depth) the beam.
+- Beam depth grows quickly with distance, shrinks quickly with aperture, and is longer behind the focus than in front.
+- Focusing works only up to $F_{\max}$, about one seventh of the Rayleigh distance.
 
 This completes the **Introduction**. The next category, [Electromagnetics](../electromagnetics/index.md),
 looks at how the fields themselves behave around a radiating source.
