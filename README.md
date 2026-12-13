@@ -53,4 +53,7 @@ cd docs/code
 python regions_and_rayleigh.py ../assets/figures
 python wavefront_phase.py      ../assets/figures
 python array_response.py       ../assets/figures
+python beam_steering.py        ../assets/figures
+python beam_focusing.py        ../assets/figures
+python beam_depth.py           ../assets/figures
 ```

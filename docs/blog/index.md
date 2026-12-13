@@ -60,9 +60,9 @@ one another, but each post states what it assumes, so you can also jump straight
 | [Basics of the Radiative Near Field](introduction/basics.md) | Introduction | <span class="nf-status ready">published</span> |
 | [Wavefront Propagation](introduction/wavefront-propagation.md) | Introduction | <span class="nf-status ready">published</span> |
 | [Array Response Vectors](introduction/array-response-vectors.md) | Introduction | <span class="nf-status ready">published</span> |
-| [Beam Steering](introduction/beam-steering.md) | Introduction | <span class="nf-status">outline</span> |
-| [Beam Focusing](introduction/beam-focusing.md) | Introduction | <span class="nf-status">outline</span> |
-| [Beam Depth](introduction/beam-depth.md) | Introduction | <span class="nf-status">outline</span> |
+| [Beam Steering](introduction/beam-steering.md) | Introduction | <span class="nf-status ready">published</span> |
+| [Beam Focusing](introduction/beam-focusing.md) | Introduction | <span class="nf-status ready">published</span> |
+| [Beam Depth](introduction/beam-depth.md) | Introduction | <span class="nf-status ready">published</span> |
 | [Fields & Radiation Patterns](electromagnetics/fields-and-radiation-patterns.md) | Electromagnetics | <span class="nf-status">outline</span> |
 | [Fields of an Isotropic Antenna](electromagnetics/isotropic-antenna.md) | Electromagnetics | <span class="nf-status">outline</span> |
 | [Antenna Arrays](electromagnetics/antenna-arrays.md) | Electromagnetics | <span class="nf-status">outline</span> |
