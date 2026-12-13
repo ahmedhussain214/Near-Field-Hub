@@ -1,0 +1,77 @@
+# Blog: the near-field tutorial
+
+This blog is a **structured tutorial** on the *radiative* near field. Each post covers **one topic**,
+with equations, figures and, where they help, interactive animations. The categories build on
+one another, but each post states what it assumes, so you can also jump straight to the topic you need.
+
+!!! tip "Suggested reading order"
+    **Introduction → Electromagnetics → Communication → Sensing → Localization → Imaging.**
+    The Introduction gives the notation used throughout the site (array geometry, response vectors).
+
+## Categories
+
+<div class="grid cards" markdown>
+
+-   :material-school:{ .lg .middle } **[Introduction](introduction/index.md)**
+
+    ---
+
+    The basics: field regions, wavefront propagation, array response vectors, beam steering, beam focusing, beam depth.
+
+-   :material-flash:{ .lg .middle } **[Electromagnetics](electromagnetics/index.md)**
+
+    ---
+
+    How E and H fields behave around a source, radiation pattern measurement, isotropic antenna fields, antenna arrays.
+
+-   :material-access-point-network:{ .lg .middle } **[Communication](communication/index.md)**
+
+    ---
+
+    Regions & boundaries, degrees of freedom, capacity, array geometries, visibility regions, wideband.
+
+-   :material-radar:{ .lg .middle } **[Sensing](sensing/index.md)**
+
+    ---
+
+    Fundamentals of near-field sensing and integrated sensing & communication.
+
+-   :material-map-marker-radius:{ .lg .middle } **[Localization](localization/index.md)**
+
+    ---
+
+    Positioning from wavefront curvature, with an applications focus.
+
+-   :material-image-filter-hdr:{ .lg .middle } **[Imaging](imaging/index.md)**
+
+    ---
+
+    Near-field imaging applications.
+
+</div>
+
+## Post status
+
+<span class="nf-status ready">published</span> posts are complete.
+<span class="nf-status">outline</span> posts show the planned structure and are being written.
+
+| Post | Category | Status |
+|---|---|---|
+| [Basics of the Radiative Near Field](introduction/basics.md) | Introduction | <span class="nf-status ready">published</span> |
+| [Wavefront Propagation](introduction/wavefront-propagation.md) | Introduction | <span class="nf-status ready">published</span> |
+| [Array Response Vectors](introduction/array-response-vectors.md) | Introduction | <span class="nf-status ready">published</span> |
+| [Beam Steering](introduction/beam-steering.md) | Introduction | <span class="nf-status">outline</span> |
+| [Beam Focusing](introduction/beam-focusing.md) | Introduction | <span class="nf-status">outline</span> |
+| [Beam Depth](introduction/beam-depth.md) | Introduction | <span class="nf-status">outline</span> |
+| [Fields & Radiation Patterns](electromagnetics/fields-and-radiation-patterns.md) | Electromagnetics | <span class="nf-status">outline</span> |
+| [Fields of an Isotropic Antenna](electromagnetics/isotropic-antenna.md) | Electromagnetics | <span class="nf-status">outline</span> |
+| [Antenna Arrays](electromagnetics/antenna-arrays.md) | Electromagnetics | <span class="nf-status">outline</span> |
+| [Regions & Boundaries](communication/regions-and-boundaries.md) | Communication | <span class="nf-status">outline</span> |
+| [Degrees of Freedom](communication/degrees-of-freedom.md) | Communication | <span class="nf-status">outline</span> |
+| [Near-Field Capacity](communication/capacity.md) | Communication | <span class="nf-status">outline</span> |
+| [Array Geometries](communication/array-geometries.md) | Communication | <span class="nf-status">outline</span> |
+| [Visibility Regions](communication/visibility-regions.md) | Communication | <span class="nf-status">outline</span> |
+| [Wideband Near Field](communication/wideband.md) | Communication | <span class="nf-status">outline</span> |
+| [Sensing Basics](sensing/basics.md) | Sensing | <span class="nf-status">outline</span> |
+| [Localization Applications](localization/applications.md) | Localization | <span class="nf-status">outline</span> |
+| [Imaging Applications](imaging/applications.md) | Imaging | <span class="nf-status">outline</span> |

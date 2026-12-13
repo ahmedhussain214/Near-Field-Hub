@@ -1,0 +1,132 @@
+# ---------------------------------------------------------------------------
+#  Near-Field Hub -- MkDocs Material configuration
+#  Edit site_name / site_url / repo_url / author below before publishing.
+# ---------------------------------------------------------------------------
+site_name: Near-Field Hub
+site_description: >-
+  An open tutorial and resource hub for radiative near-field wireless systems:
+  electromagnetics, communication, sensing, localization and imaging.
+site_author: Your Name
+site_url: https://ahmedhussain214.github.io/Near-Field-Hub/
+repo_url: https://github.com/ahmedhussain214/Near-Field-Hub
+repo_name: Near-Field-Hub
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; 2026 Near-Field Hub contributors
+
+theme:
+  name: material
+  language: en
+  icon:
+    logo: material/broadcast
+    repo: fontawesome/brands/github
+  favicon: assets/favicon.svg
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: teal
+      toggle: { icon: material/weather-night, name: Switch to dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: teal
+      toggle: { icon: material/weather-sunny, name: Switch to light mode }
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - navigation.path
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+
+extra_css:
+  - stylesheets/extra.css
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+  - javascripts/nf-animations.js
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.arithmatex:
+      generic: true
+  - pymdownx.betterem
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path: [docs]
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+plugins:
+  - search
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/ahmedhussain214/Near-Field-Hub
+    - icon: fontawesome/brands/youtube
+      link: https://www.youtube.com/
+
+nav:
+  - Home: index.md
+  - Blog:
+      - blog/index.md
+      - Introduction:
+          - blog/introduction/index.md
+          - Basics of the Radiative Near Field: blog/introduction/basics.md
+          - Wavefront Propagation: blog/introduction/wavefront-propagation.md
+          - Array Response Vectors: blog/introduction/array-response-vectors.md
+          - Beam Steering: blog/introduction/beam-steering.md
+          - Beam Focusing: blog/introduction/beam-focusing.md
+          - Beam Depth: blog/introduction/beam-depth.md
+      - Electromagnetics:
+          - blog/electromagnetics/index.md
+          - Fields & Radiation Patterns: blog/electromagnetics/fields-and-radiation-patterns.md
+          - Fields of an Isotropic Antenna: blog/electromagnetics/isotropic-antenna.md
+          - Antenna Arrays: blog/electromagnetics/antenna-arrays.md
+      - Communication:
+          - blog/communication/index.md
+          - Regions & Boundaries: blog/communication/regions-and-boundaries.md
+          - Degrees of Freedom: blog/communication/degrees-of-freedom.md
+          - Near-Field Capacity: blog/communication/capacity.md
+          - Array Geometries: blog/communication/array-geometries.md
+          - Visibility Regions: blog/communication/visibility-regions.md
+          - Wideband Near Field: blog/communication/wideband.md
+      - Sensing:
+          - blog/sensing/index.md
+          - Sensing Basics: blog/sensing/basics.md
+      - Localization:
+          - blog/localization/index.md
+          - Localization Applications: blog/localization/applications.md
+      - Imaging:
+          - blog/imaging/index.md
+          - Imaging Applications: blog/imaging/applications.md
+  - Research Papers: papers.md
+  - Videos: videos.md
+  - Simulation Codes: codes.md
+  - Presentations: presentations.md
+  - About: about.md
