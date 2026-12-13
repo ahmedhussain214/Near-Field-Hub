@@ -102,6 +102,11 @@ region extends only about $\lambda/2 \approx 5$ mm from the elements and plays n
 
 ## 4. What changes in the radiative near field?
 
+<figure markdown>
+![Near-field overview](../../assets/figures/nf_overview.webp){ width="760" }
+<figcaption>Overview of the three regions of a large array. In the radiating near field the base station can focus beams at different <em>distances</em> as well as angles (θ, r), serving users that share a direction; in the far field, users at the same angle interfere.</figcaption>
+</figure>
+
 | | Far field (planar wave) | Radiative near field (spherical wave) |
 |---|---|---|
 | Channel depends on | angle $\theta$ only | angle $\theta$ **and** distance $r$ |
