@@ -17,8 +17,8 @@ Every post has an interactive demo.
 | 7 | [Near and Far Field from Maxwell's Equations](near-and-far-field.md) | <span class="nf-status ready">published</span> |
 | 8 | [Near-Field Measurements in Anechoic Chambers](near-field-measurements.md) | <span class="nf-status ready">published</span> |
 | 9 | [E and H in Each Field Region](field-regions-e-h.md) | <span class="nf-status ready">published</span> |
-| 10 | [Fields & Radiation Patterns](fields-and-radiation-patterns.md) | <span class="nf-status">outline</span> |
-| 11 | [Fields of an Isotropic Antenna](isotropic-antenna.md) | <span class="nf-status">outline</span> |
-| 12 | [Antenna Arrays](antenna-arrays.md) | <span class="nf-status">outline</span> |
+| 10 | [Fields & Radiation Patterns](fields-and-radiation-patterns.md) | <span class="nf-status ready">published</span> |
+| 11 | [Fields of an Isotropic Antenna](isotropic-antenna.md) | <span class="nf-status ready">published</span> |
+| 12 | [Antenna Arrays](antenna-arrays.md) | <span class="nf-status ready">published</span> |
 
 [:octicons-arrow-left-24: All categories](../index.md)

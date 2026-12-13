@@ -10,6 +10,9 @@
  *   <div class="nf-demo" data-demo="nf-scan"></div>      near-field antenna measurement
  *   <div class="nf-demo" data-demo="eh-dipole"></div>    E and H of a dipole versus kr
  *   <div class="nf-demo" data-demo="aperture-regions"></div>  aperture field versus distance
+ *   <div class="nf-demo" data-demo="wire-pattern"></div> wire dipole: pattern, directivity, gain
+ *   <div class="nf-demo" data-demo="iso-sources"></div>  isotropic point sources and their superposition
+ *   <div class="nf-demo" data-demo="array-factor"></div> array factor and near-field array factor
  *
  * Self-contained: shares only the CSS classes of nf-animations.js.
  */
@@ -764,10 +767,364 @@
     onTheme(draw); draw();
   }
 
+
+  // ------------------------------------------------------------------ shared for posts 10-12
+  const PARULA = [[0.2422, 0.1504, 0.6603], [0.2803, 0.2782, 0.9221], [0.2440, 0.4358, 0.9988], [0.1540, 0.5902, 0.9218],
+    [0.0297, 0.7082, 0.8163], [0.1938, 0.7758, 0.6251], [0.5044, 0.7993, 0.3480], [0.8634, 0.7406, 0.1596],
+    [0.9892, 0.8136, 0.1885], [0.9769, 0.9839, 0.0805]].map(c => c.map(v => v * 255));
+  function parula(t) {
+    t = Math.min(1, Math.max(0, t)) * (PARULA.length - 1);
+    const i = Math.min(PARULA.length - 2, Math.floor(t)), u = t - i, a = PARULA[i], b = PARULA[i + 1];
+    return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+  }
+  function selectCtrl(label, options, onchange) {
+    const sel = el("select", {}, []);
+    options.forEach(([v, t]) => sel.append(el("option", { value: v }, [t])));
+    sel.addEventListener("change", () => onchange(sel.value));
+    return { row: el("label", { class: "nf-ctrl" }, [el("span", {}, [label]), sel]), sel };
+  }
+  // main-lobe width at -3 dB and highest side lobe of a sampled pattern p (linear power, max 1) over angles A (deg)
+  function lobeStats(p, A) {
+    let im = 0; for (let i = 1; i < p.length; i++) if (p[i] > p[im]) im = i;
+    const half = p[im] / 2;
+    let a = im; while (a > 0 && p[a] > half) a--;
+    let b = im; while (b < p.length - 1 && p[b] > half) b++;
+    const interp = (i, j) => A[i] + (A[j] - A[i]) * (half - p[i]) / ((p[j] - p[i]) || 1);
+    const lo = a === 0 && p[0] > half ? null : interp(a, a + 1), hi = b === p.length - 1 && p[b] > half ? null : interp(b, b - 1);
+    let na = im; while (na > 0 && p[na - 1] <= p[na]) na--;
+    let nb = im; while (nb < p.length - 1 && p[nb + 1] <= p[nb]) nb++;
+    let sl = 0; for (let i = 0; i < p.length; i++) if (i < na || i > nb) sl = Math.max(sl, p[i]);
+    return { im, hpbw: lo !== null && hi !== null ? Math.abs(hi - lo) : null, lo, hi, sll: sl > 0 ? 10 * Math.log10(sl / p[im]) : null };
+  }
+
+  // ================================================================== 10. wire dipole: pattern, directivity, gain
+  // Thin centre-fed dipole of length L with a sinusoidal current: F(theta) = [cos(kL/2 cos t) - cos(kL/2)] / sin t.
+  function wirePattern(root) {
+    const W = 760, H = 440;
+    const st = { L: 0.5, eff: 0.9, db: false, t: 0 };
+    const sL = slider("Dipole length L", 0.05, 2, 0.01, st.L, (v, o) => { st.L = v; o.textContent = fmt(v) + " λ"; calc(); });
+    sL.out.textContent = fmt(st.L) + " λ";
+    const sE = slider("Radiation efficiency", 0.4, 1, 0.01, st.eff, (v, o) => { st.eff = v; o.textContent = Math.round(v * 100) + " %"; calc(); });
+    sE.out.textContent = Math.round(st.eff * 100) + " %";
+    const sc = selectCtrl("Scale", [["lin", "Linear (field)"], ["db", "dB (power)"]], v => { st.db = v === "db"; });
+    const presets = [[0.1, "Short 0.1λ"], [0.5, "λ/2"], [1, "λ"], [1.25, "1.25λ"], [1.5, "1.5λ"]].map(([v, t]) =>
+      button(t, () => { st.L = v; sL.inp.value = v; sL.out.textContent = fmt(v) + " λ"; calc(); }));
+    const { ctx, readout } = setup(root, W, H, [sL.row, sE.row, sc.row, el("span", { class: "nf-ctrl" }, presets)],
+      "Left: far-field pattern of a centre-fed wire dipole (the wire at the centre is coloured by its current). The shaded wedge is the half-power beamwidth. Right: the same pattern in dB versus θ, and the standing-wave current on the wire, animated.");
+    const NT = 721, TH = new Float64Array(NT), F2 = new Float64Array(NT), AD = new Float64Array(NT);
+    for (let i = 0; i < NT; i++) { TH[i] = (i + 0.5) / NT * Math.PI; AD[i] = TH[i] * 180 / Math.PI; }
+    let S = {};
+    function calc() {
+      const a = Math.PI * st.L; let mx = 0, integ = 0;
+      for (let i = 0; i < NT; i++) {
+        const s = Math.sin(TH[i]), f = (Math.cos(a * Math.cos(TH[i])) - Math.cos(a)) / s;
+        F2[i] = f * f; mx = Math.max(mx, F2[i]); integ += F2[i] * s * Math.PI / NT;
+      }
+      const P = Array.from(F2, v => v / mx);
+      // the pattern is symmetric about 90 deg: analyse 0..90 deg only, so the mirror lobe is not counted as a side lobe
+      const hn = Math.ceil(NT / 2), ls = lobeStats(P.slice(0, hn), Array.from(AD.slice(0, hn)));
+      if (ls.hpbw === null && ls.lo !== null && ls.im >= hn - 3) { ls.hpbw = 2 * (90 - ls.lo); ls.hi = 180 - ls.lo; }
+      const D = 2 * mx / integ, Rm = 60 * integ, s2 = Math.sin(a) ** 2;
+      S = { P, D, Rin: s2 > 0.03 ? Rm / s2 : null, ls };
+    }
+    calc();
+    const C = { x: 190, y: 228, R: 172 }, B = { x0: 430, x1: 742, y0: 52, y1: 250 }, BI = { x0: 430, x1: 742, y0: 316, y1: 410 };
+    runLoop(root, dt => { st.t += dt; draw(); });
+    function rad(v) { return st.db ? Math.max(0, 1 + 10 * Math.log10(v + 1e-12) / 30) : Math.sqrt(v); }
+    function draw() {
+      const T = theme(), P = S.P;
+      ctx.clearRect(0, 0, W, H);
+      roundRect(ctx, 1, 1, W - 2, H - 2, 8); ctx.fillStyle = T.panel; ctx.fill(); ctx.strokeStyle = T.border; ctx.stroke();
+      // polar grid
+      ctx.strokeStyle = T.grid; ctx.lineWidth = 1; ctx.fillStyle = T.muted; ctx.font = "10px Inter, sans-serif"; ctx.textAlign = "left";
+      const rings = st.db ? [[-30, 0], [-20, 1 / 3], [-10, 2 / 3], [0, 1]] : [[0.25, .25], [0.5, .5], [0.75, .75], [1, 1]];
+      for (const [lab, f] of rings) {
+        if (f <= 0) continue;
+        ctx.beginPath(); ctx.arc(C.x, C.y, f * C.R, 0, 2 * Math.PI); ctx.stroke();
+        ctx.fillText(st.db ? lab + " dB" : String(lab), C.x + 4, C.y - f * C.R + 11);
+      }
+      for (let a = 0; a < 180; a += 30) {
+        const r = a * Math.PI / 180; ctx.beginPath(); ctx.moveTo(C.x - C.R * Math.sin(r), C.y - C.R * Math.cos(r)); ctx.lineTo(C.x + C.R * Math.sin(r), C.y + C.R * Math.cos(r)); ctx.stroke();
+      }
+      ctx.textAlign = "center"; ctx.fillText("θ = 0° (wire axis)", C.x, C.y - C.R - 6); ctx.textAlign = "right"; ctx.fillText("θ = 90°", C.x + C.R - 2, C.y - 5);
+      // half-power wedge
+      const ls = S.ls;
+      if (ls.hpbw !== null) {
+        ctx.fillStyle = T.dark ? "rgba(61,214,198,.13)" : "rgba(15,157,148,.12)";
+        for (const sgn of [1, -1]) {
+          ctx.beginPath(); ctx.moveTo(C.x, C.y);
+          for (let a = ls.lo; a <= ls.hi; a += 0.5) { const r = a * Math.PI / 180; ctx.lineTo(C.x + sgn * C.R * Math.sin(r), C.y - C.R * Math.cos(r)); }
+          ctx.closePath(); ctx.fill();
+        }
+      }
+      // pattern (both halves)
+      ctx.strokeStyle = T.E; ctx.lineWidth = 2.2; ctx.fillStyle = T.dark ? "rgba(124,180,255,.16)" : "rgba(29,78,216,.10)";
+      for (const sgn of [1, -1]) {
+        ctx.beginPath(); ctx.moveTo(C.x, C.y);
+        for (let i = 0; i < NT; i++) { const r = rad(P[i]) * C.R; ctx.lineTo(C.x + sgn * r * Math.sin(TH[i]), C.y - r * Math.cos(TH[i])); }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      // the wire, to scale with the 1-wavelength reference
+      const lpx = C.R * 0.42, half = Math.min(C.R * 0.95, st.L / 2 * lpx * 2);
+      const ph = Math.cos(2 * Math.PI * st.t * 0.8);
+      ctx.lineWidth = 4; ctx.lineCap = "round";
+      for (let s = -1; s <= 1; s += 2) for (let m = 0; m < 24; m++) {
+        const z0 = m / 24, z1 = (m + 1) / 24, zz = (z0 + z1) / 2 * st.L / 2;
+        const I = Math.sin(2 * Math.PI * (st.L / 2 - zz)) * ph;
+        ctx.strokeStyle = I >= 0 ? T.pos : T.neg; ctx.globalAlpha = 0.35 + 0.65 * Math.min(1, Math.abs(I));
+        ctx.beginPath(); ctx.moveTo(C.x, C.y - s * (z0 * half + 3)); ctx.lineTo(C.x, C.y - s * (z1 * half + 3)); ctx.stroke();
+      }
+      ctx.globalAlpha = 1; ctx.lineCap = "butt";
+      ctx.fillStyle = T.fg; ctx.beginPath(); ctx.arc(C.x, C.y, 3, 0, 2 * Math.PI); ctx.fill();
+      // rectangular dB plot
+      plotBox(ctx, T, B, "Pattern in dB versus θ");
+      ctx.strokeStyle = T.grid; ctx.fillStyle = T.muted; ctx.font = "10px Inter, sans-serif"; ctx.textAlign = "right";
+      const Ydb = v => B.y0 + (-Math.max(-40, v)) / 40 * (B.y1 - B.y0), Xa = a => B.x0 + a / 180 * (B.x1 - B.x0);
+      for (const v of [0, -10, -20, -30, -40]) { ctx.beginPath(); ctx.moveTo(B.x0, Ydb(v)); ctx.lineTo(B.x1, Ydb(v)); ctx.stroke(); ctx.fillText(v + "", B.x0 - 4, Ydb(v) + 3); }
+      ctx.textAlign = "center";
+      for (const a of [0, 30, 60, 90, 120, 150, 180]) ctx.fillText(a + "°", Xa(a), B.y1 + 13);
+      ctx.fillText("θ", B.x1 - 6, B.y1 + 26);
+      ctx.fillStyle = T.dark ? "rgba(255,179,71,.85)" : "rgba(224,123,0,.85)"; ctx.textAlign = "left";
+      ctx.beginPath(); ctx.strokeStyle = T.amber; ctx.setLineDash([4, 3]); ctx.moveTo(B.x0, Ydb(-3)); ctx.lineTo(B.x1, Ydb(-3)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillText("−3 dB", B.x1 - 34, Ydb(-3) - 3);
+      ctx.strokeStyle = T.E; ctx.lineWidth = 2; ctx.beginPath();
+      for (let i = 0; i < NT; i++) { const x = Xa(AD[i]), y = Ydb(10 * Math.log10(P[i] + 1e-12)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke();
+      // current on the wire
+      plotBox(ctx, T, BI, "Current on the wire, I(z) cos ωt  (feed at the centre)");
+      ctx.strokeStyle = T.line; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath();
+      for (let i = 0; i <= 120; i++) { const z = -st.L / 2 + st.L * i / 120, x = BI.x0 + i / 120 * (BI.x1 - BI.x0); const v = Math.sin(2 * Math.PI * (st.L / 2 - Math.abs(z))); const y = (BI.y0 + BI.y1) / 2 - v * (BI.y1 - BI.y0) / 2.1; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = T.pos; ctx.lineWidth = 2.2; ctx.beginPath();
+      for (let i = 0; i <= 120; i++) { const z = -st.L / 2 + st.L * i / 120, x = BI.x0 + i / 120 * (BI.x1 - BI.x0); const v = Math.sin(2 * Math.PI * (st.L / 2 - Math.abs(z))) * ph; const y = (BI.y0 + BI.y1) / 2 - v * (BI.y1 - BI.y0) / 2.1; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke();
+      ctx.fillStyle = T.muted; ctx.textAlign = "left"; ctx.fillText("−L/2", BI.x0, BI.y1 + 14); ctx.textAlign = "right"; ctx.fillText("+L/2", BI.x1, BI.y1 + 14);
+      ctx.textAlign = "center"; ctx.fillText("z", (BI.x0 + BI.x1) / 2, BI.y1 + 14);
+      // readout
+      const Dd = 10 * Math.log10(S.D), G = 10 * Math.log10(S.D * st.eff);
+      const lobeAt = AD[ls.im] > 90 ? 180 - AD[ls.im] : AD[ls.im];
+      readout.innerHTML = `Directivity <b>D = ${fmt(S.D)}</b> (${fmt(Dd)} dBi) &nbsp;·&nbsp; Gain <b>G = e·D = ${fmt(G)} dBi</b> &nbsp;·&nbsp; ` +
+        `half-power beamwidth <b>${ls.hpbw === null ? "–" : fmt(ls.hpbw) + "°"}</b>` + (ls.hpbw !== null && lobeAt < 89 ? ` (main lobe at θ = ${fmt(lobeAt)}°)` : "") +
+        ` &nbsp;·&nbsp; highest side lobe <b>${ls.sll === null || ls.sll < -60 ? "none" : fmt(ls.sll) + " dB"}</b>` +
+        `<br>Input resistance at the feed (radiation only): <b>${S.Rin === null ? "very high (current minimum at the feed)" : fmt(S.Rin) + " Ω"}</b>. ` +
+        `Reference: isotropic D = 1 (0 dBi), short dipole 1.5 (1.76 dBi), half-wave dipole 1.64 (2.15 dBi), 73 Ω.`;
+    }
+  }
+
+  // ================================================================== 11. isotropic point sources
+  // Scalar spherical waves u = sum a_n e^{-jkR_n}/R_n, observed in a plane containing the sources (units of wavelength).
+  function isoSources(root) {
+    const W = 760, H = 420, X0 = -8, X1 = 8, Y0 = -H / W * 8, Y1 = H / W * 8;
+    const CW = 190, CH = Math.round(CW * H / W), k = 2 * Math.PI;
+    const presets = {
+      one: [[0, 0]],
+      two: [[0, 0.25], [0, -0.25]],
+      twoFar: [[0, 1.5], [0, -1.5]],
+      four: [[0, 0.75], [0, 0.25], [0, -0.25], [0, -0.75]],
+      eight: Array.from({ length: 8 }, (_, i) => [-6, (i - 3.5) * 0.5])
+    };
+    const st = { src: presets.one.map(([x, y]) => ({ x, y })), mode: "wave", t: 0, hover: null, play: true };
+    const pr = selectCtrl("Sources", [["one", "1 isotropic source"], ["two", "2 sources, λ/2 apart"], ["twoFar", "2 sources, 3λ apart"],
+      ["four", "4 sources in a line, λ/2"], ["eight", "8 sources at the left, λ/2"]], v => { st.src = presets[v].map(([x, y]) => ({ x, y })); field(); });
+    const md = selectCtrl("View", [["wave", "Wave, instantaneous"], ["int", "Intensity |u|² (dB)"]], v => { st.mode = v; });
+    const bP = button("❚❚ Pause", () => { st.play = !st.play; bP.textContent = st.play ? "❚❚ Pause" : "▶ Play"; });
+    const { canvas, ctx, readout } = setup(root, W, H, [pr.row, md.row, bP, el("span", { class: "nf-hint" }, ["drag a source · hover to read the field"])],
+      "Each source radiates the same spherical wave e^(−jkR)/R in every direction. The map is a plane through the sources, 16 λ wide. Several sources simply add, so their waves interfere: this sum is the array response.");
+    const off = document.createElement("canvas"); off.width = CW; off.height = CH;
+    const octx = off.getContext("2d"), img = octx.createImageData(CW, CH);
+    const RE = new Float32Array(CW * CH), IM = new Float32Array(CW * CH);
+    const wx = i => X0 + (i + 0.5) / CW * (X1 - X0), wy = j => Y1 - (j + 0.5) / CH * (Y1 - Y0);
+    const sx = x => (x - X0) / (X1 - X0) * W, sy = y => (Y1 - y) / (Y1 - Y0) * H;
+    function field() {
+      for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) {
+        let re = 0, im = 0; const x = wx(i), y = wy(j);
+        for (const s of st.src) { const R = Math.max(0.12, Math.hypot(x - s.x, y - s.y)); re += Math.cos(k * R) / R; im -= Math.sin(k * R) / R; }
+        RE[j * CW + i] = re; IM[j * CW + i] = im;
+      }
+    }
+    field();
+    const P = pointer(canvas, W, H); let drag = null;
+    canvas.style.touchAction = "none"; canvas.style.cursor = "grab";
+    canvas.addEventListener("pointerdown", ev => {
+      const [X, Y] = P(ev), x = X0 + X / W * (X1 - X0), y = Y1 - Y / H * (Y1 - Y0);
+      let best = null, bd = 0.6; for (const s of st.src) { const d = Math.hypot(x - s.x, y - s.y); if (d < bd) { bd = d; best = s; } }
+      if (best) { drag = best; canvas.setPointerCapture(ev.pointerId); }
+    });
+    let pend = false;
+    canvas.addEventListener("pointermove", ev => {
+      const [X, Y] = P(ev), x = X0 + X / W * (X1 - X0), y = Y1 - Y / H * (Y1 - Y0);
+      st.hover = { x, y };
+      if (drag) { drag.x = Math.max(X0 + 0.3, Math.min(X1 - 0.3, x)); drag.y = Math.max(Y0 + 0.3, Math.min(Y1 - 0.3, y)); if (!pend) { pend = true; requestAnimationFrame(() => { pend = false; field(); }); } }
+    });
+    canvas.addEventListener("pointerup", () => { drag = null; });
+    canvas.addEventListener("pointerleave", () => { st.hover = null; });
+    runLoop(root, dt => { if (st.play) st.t += dt; draw(); });
+    function draw() {
+      const T = theme(), d = img.data, wt = 2 * Math.PI * 0.6 * st.t, c = Math.cos(wt), s = Math.sin(wt);
+      const lo = T.dark ? [14, 17, 22] : [250, 251, 253], pos = T.dark ? [255, 123, 138] : [214, 51, 108], neg = T.dark ? [124, 180, 255] : [29, 78, 216];
+      for (let p = 0; p < CW * CH; p++) {
+        let r, g, b;
+        if (st.mode === "wave") {
+          const v = Math.tanh(2.4 * (RE[p] * c - IM[p] * s)), a = Math.abs(v), t = v >= 0 ? pos : neg;
+          r = lo[0] + (t[0] - lo[0]) * a; g = lo[1] + (t[1] - lo[1]) * a; b = lo[2] + (t[2] - lo[2]) * a;
+        } else {
+          const db = 10 * Math.log10(RE[p] * RE[p] + IM[p] * IM[p] + 1e-9);
+          [r, g, b] = parula((db + 24) / 30);
+        }
+        d[4 * p] = r; d[4 * p + 1] = g; d[4 * p + 2] = b; d[4 * p + 3] = 255;
+      }
+      octx.putImageData(img, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      ctx.save(); roundRect(ctx, 1, 1, W - 2, H - 2, 8); ctx.clip();
+      ctx.imageSmoothingEnabled = true; ctx.drawImage(off, 0, 0, W, H);
+      ctx.restore();
+      roundRect(ctx, 1, 1, W - 2, H - 2, 8); ctx.strokeStyle = T.border; ctx.lineWidth = 1; ctx.stroke();
+      // scale bar
+      ctx.strokeStyle = T.fg; ctx.fillStyle = T.fg; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(16, H - 16); ctx.lineTo(16 + W / 16, H - 16); ctx.stroke();
+      ctx.font = "11px Inter, sans-serif"; ctx.textAlign = "center"; ctx.fillText("1 λ", 16 + W / 32, H - 22);
+      for (const sr of st.src) {
+        ctx.beginPath(); ctx.arc(sx(sr.x), sy(sr.y), 5.5, 0, 2 * Math.PI); ctx.fillStyle = T.dark ? "#ffffff" : "#111827"; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = T.dark ? "#111827" : "#ffffff"; ctx.stroke();
+      }
+      if (st.mode === "int") {
+        const gx = W - 170, gy = H - 22;
+        for (let i = 0; i < 140; i++) { const [r, g, b] = parula(i / 139); ctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`; ctx.fillRect(gx + i, gy, 1.2, 8); }
+        ctx.fillStyle = T.dark ? T.fg : "#fff"; ctx.font = "10px Inter, sans-serif"; ctx.textAlign = "left"; ctx.fillText("−24 dB", gx, gy - 4); ctx.textAlign = "right"; ctx.fillText("+6 dB", gx + 140, gy - 4);
+      }
+      let txt = `${st.src.length} source${st.src.length > 1 ? "s" : ""}, equal amplitude and phase. `;
+      if (st.hover) {
+        const i = Math.max(0, Math.min(CW - 1, Math.floor((st.hover.x - X0) / (X1 - X0) * CW))), j = Math.max(0, Math.min(CH - 1, Math.floor((Y1 - st.hover.y) / (Y1 - Y0) * CH)));
+        const p = j * CW + i, A = Math.hypot(RE[p], IM[p]), r0 = Math.hypot(st.hover.x - st.src[0].x, st.hover.y - st.src[0].y);
+        txt += `At the cursor: distance to the first source <b>${fmt(r0)} λ</b>, |u| = <b>${fmt(A)}</b> (one source alone would give 1/R = ${fmt(1 / Math.max(0.12, r0))}), ` +
+          `phase of the first source's wave −kR = <b>${fmt(((-360 * r0) % 360 + 360) % 360)}°</b>.`;
+      } else txt += "Hover over the map to read |u| and the phase. With one source, |u| = 1/R: double the distance, half the amplitude, a quarter of the power.";
+      readout.innerHTML = txt;
+    }
+  }
+
+  // ================================================================== 12. array factor, element pattern, near-field array factor
+  function arrayFactor(root) {
+    const W = 760, H = 440, SINF = 985;
+    const st = { N: 16, d: 0.5, th0: 20, elem: "iso", s: 1000 };
+    const sN = slider("Elements N", 2, 64, 1, st.N, (v, o) => { st.N = v; o.textContent = v; calc(); });
+    const sD = slider("Spacing d", 0.1, 1.5, 0.05, st.d, (v, o) => { st.d = v; o.textContent = fmt(v) + " λ"; calc(); });
+    const sT = slider("Steering θ₀", 0, 90, 1, st.th0, (v, o) => { st.th0 = v; o.textContent = v + "°"; calc(); });
+    const sR = slider("Observation distance", 0, 1000, 1, st.s, (v, o) => { st.s = v; calc(); });
+    const se = selectCtrl("Element", [["iso", "Isotropic"], ["cos", "Patch-like, cos θ"]], v => { st.elem = v; calc(); });
+    sN.out.textContent = st.N; sD.out.textContent = fmt(st.d) + " λ"; sT.out.textContent = st.th0 + "°";
+    const { ctx, readout } = setup(root, W, H, [sN.row, sD.row, sT.row, se.row, sR.row],
+      "Left: the pattern of a uniform linear array (ULA) in front of the array, in dB. Right: the same versus angle. Dashed: the far-field pattern. Dotted: the element pattern alone. Steering uses the usual far-field phases; move the observation distance inside 2D²/λ to see the pattern blur.");
+    const NA = 721, A = new Float64Array(NA); for (let i = 0; i < NA; i++) A[i] = -90 + 180 * i / (NA - 1);
+    let S = {};
+    function pattern(r) {                                  // r = Infinity for the far field; positions in wavelengths
+      const N = st.N, d = st.d, k = 2 * Math.PI, s0 = Math.sin(st.th0 * Math.PI / 180), out = new Float64Array(NA);
+      const xs = Array.from({ length: N }, (_, n) => (n - (N - 1) / 2) * d);
+      for (let i = 0; i < NA; i++) {
+        const t = A[i] * Math.PI / 180, st_ = Math.sin(t), ct = Math.cos(t); let re = 0, im = 0;
+        for (const x of xs) {
+          let ph, amp = 1;
+          if (r === Infinity) { ph = k * x * (st_ - s0); if (st.elem === "cos") amp = Math.max(0, ct); }
+          else {
+            const R = Math.sqrt(r * r + x * x - 2 * r * x * st_);
+            ph = -k * (R - r) - k * x * s0; amp = r / R;
+            if (st.elem === "cos") amp *= Math.max(0, r * ct / R);
+          }
+          re += amp * Math.cos(ph); im += amp * Math.sin(ph);
+        }
+        out[i] = (re * re + im * im) / (N * N);
+      }
+      return out;
+    }
+    function calc() {
+      const D = (st.N - 1) * st.d, RD = Math.max(2 * D * D, 0.5);
+      st.r = st.s > SINF ? Infinity : Math.max(1, RD * Math.pow(10, -1.7 + 2.7 * st.s / SINF));
+      sR.out.textContent = st.r === Infinity ? "∞ (far field)" : fmt(st.r) + " λ = " + fmt(st.r / RD) + "·2D²/λ";
+      const ff = pattern(Infinity), nf = st.r === Infinity ? ff : pattern(st.r);
+      const mf = Math.max(...ff), mn = Math.max(...nf);
+      const el_ = Array.from(A, a => st.elem === "cos" ? Math.max(1e-9, Math.cos(a * Math.PI / 180) ** 2) : 1);
+      const P = Array.from(nf, v => v / mn), PF = Array.from(ff, v => v / mf);
+      S = { P, PF, EL: el_, D, RD, loss: st.r === Infinity ? 0 : 10 * Math.log10(mn / mf), ls: lobeStats(P, A) };
+      // grating lobes in the far field: sin(theta) = sin(theta0) + m / d
+      const s0 = Math.sin(st.th0 * Math.PI / 180); S.gl = [];
+      for (let m = -3; m <= 3; m++) if (m) { const v = s0 + m / st.d; if (Math.abs(v) <= 1) S.gl.push(Math.asin(v) * 180 / Math.PI); }
+    }
+    calc();
+    const C = { x: 205, y: 392, R: 188 }, B = { x0: 446, x1: 742, y0: 52, y1: 360 };
+    const FLOOR = -40;
+    const rp = v => Math.max(0, 1 + 10 * Math.log10(v + 1e-12) / -FLOOR);
+    onTheme(draw);
+    [sN, sD, sT, sR].forEach(c => c.inp.addEventListener("input", () => { if (!draw._q) draw._q = requestAnimationFrame(() => { draw._q = 0; draw(); }); }));
+    se.sel.addEventListener("change", draw);
+    function draw() {
+      const T = theme();
+      ctx.clearRect(0, 0, W, H);
+      roundRect(ctx, 1, 1, W - 2, H - 2, 8); ctx.fillStyle = T.panel; ctx.fill(); ctx.strokeStyle = T.border; ctx.stroke();
+      // polar half-plane
+      ctx.strokeStyle = T.grid; ctx.lineWidth = 1; ctx.fillStyle = T.muted; ctx.font = "10px Inter, sans-serif";
+      for (const v of [-30, -20, -10, 0]) {
+        const f = 1 + v / -FLOOR; ctx.beginPath(); ctx.arc(C.x, C.y, f * C.R, Math.PI, 2 * Math.PI); ctx.stroke();
+        ctx.textAlign = "left"; ctx.fillText(v + " dB", C.x + f * C.R - 26, C.y + 13);
+      }
+      for (let a = -90; a <= 90; a += 30) {
+        const r = a * Math.PI / 180; ctx.beginPath(); ctx.moveTo(C.x, C.y); ctx.lineTo(C.x + C.R * Math.sin(r), C.y - C.R * Math.cos(r)); ctx.stroke();
+        ctx.textAlign = "center"; ctx.fillText(a + "°", C.x + (C.R + 12) * Math.sin(r), C.y - (C.R + 12) * Math.cos(r) + 3);
+      }
+      const poly = (P, color, lw, dash, fill) => {
+        ctx.beginPath();
+        for (let i = 0; i < NA; i++) { const r = rp(P[i]) * C.R, t = A[i] * Math.PI / 180, x = C.x + r * Math.sin(t), y = C.y - r * Math.cos(t); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+        if (fill) { ctx.lineTo(C.x, C.y); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
+        ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
+      };
+      if (st.elem === "cos") poly(S.EL, T.muted, 1.3, [2, 3]);
+      if (st.r !== Infinity) poly(S.PF, T.amber, 1.4, [5, 4]);
+      poly(S.P, T.E, 2, null, T.dark ? "rgba(124,180,255,.14)" : "rgba(29,78,216,.09)");
+      // steering direction and the array itself
+      const t0 = st.th0 * Math.PI / 180;
+      ctx.strokeStyle = T.acc; ctx.fillStyle = T.acc; ctx.lineWidth = 1.5; ctx.setLineDash([2, 3]);
+      ctx.beginPath(); ctx.moveTo(C.x, C.y); ctx.lineTo(C.x + C.R * Math.sin(t0), C.y - C.R * Math.cos(t0)); ctx.stroke(); ctx.setLineDash([]);
+      const n = st.N, span = Math.min(150, 4 * (n - 1) * st.d / 0.5 + 4), dx = n > 1 ? span / (n - 1) : 0;
+      ctx.fillStyle = T.fg;
+      for (let i = 0; i < n; i++) ctx.fillRect(C.x - span / 2 + i * dx - 1.5, C.y - 1.5, 3, 3);
+      ctx.font = "600 11.5px Inter, sans-serif"; ctx.textAlign = "left"; ctx.fillStyle = T.fg;
+      ctx.fillText(st.r === Infinity ? "Far-field pattern" : "Pattern at r = " + fmt(st.r) + " λ", 14, 22);
+      // rectangular plot
+      plotBox(ctx, T, B, "Normalised pattern (dB) versus θ");
+      const Xa = a => B.x0 + (a + 90) / 180 * (B.x1 - B.x0), Yd = v => B.y0 + Math.min(1, -v / -FLOOR) * (B.y1 - B.y0);
+      ctx.strokeStyle = T.grid; ctx.fillStyle = T.muted; ctx.font = "10px Inter, sans-serif";
+      for (const v of [0, -10, -20, -30, -40]) { ctx.beginPath(); ctx.moveTo(B.x0, Yd(v)); ctx.lineTo(B.x1, Yd(v)); ctx.stroke(); ctx.textAlign = "right"; ctx.fillText(v, B.x0 - 4, Yd(v) + 3); }
+      ctx.textAlign = "center"; for (const a of [-90, -60, -30, 0, 30, 60, 90]) ctx.fillText(a + "°", Xa(a), B.y1 + 14);
+      const line = (P, color, lw, dash) => {
+        ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.beginPath();
+        for (let i = 0; i < NA; i++) { const x = Xa(A[i]), y = Yd(Math.max(FLOOR, 10 * Math.log10(P[i] + 1e-12))); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+        ctx.stroke(); ctx.setLineDash([]);
+      };
+      if (st.elem === "cos") line(S.EL, T.muted, 1.2, [2, 3]);
+      if (st.r !== Infinity) line(S.PF, T.amber, 1.3, [5, 4]);
+      line(S.P, T.E, 2);
+      for (const g of S.gl) { ctx.fillStyle = T.H; ctx.textAlign = "center"; ctx.font = "600 10px Inter, sans-serif"; ctx.fillText("grating lobe", Xa(g), B.y0 + 12); }
+      // legend
+      ctx.font = "10.5px Inter, sans-serif"; ctx.textAlign = "left";
+      let ly = B.y1 + 34; const leg = (c, dash, t, x) => { ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.setLineDash(dash || []); ctx.beginPath(); ctx.moveTo(x, ly - 4); ctx.lineTo(x + 18, ly - 4); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = T.fg; ctx.fillText(t, x + 23, ly); };
+      leg(T.E, null, st.r === Infinity ? "array pattern" : "pattern at r", B.x0);
+      if (st.r !== Infinity) leg(T.amber, [5, 4], "far field", B.x0 + 108);
+      if (st.elem === "cos") leg(T.muted, [2, 3], "element", B.x0 + 196);
+      // readout
+      const ls = S.ls;
+      readout.innerHTML = `Aperture D = (N−1)d = <b>${fmt(S.D)} λ</b>, far-field distance 2D²/λ = <b>${fmt(S.RD)} λ</b> &nbsp;·&nbsp; ` +
+        (st.r !== Infinity && ls.sll !== null && ls.sll > -6 && !S.gl.length ? `main lobe <b>distorted</b> (split and filled in)` :
+          `beamwidth <b>${ls.hpbw === null ? "–" : fmt(ls.hpbw) + "°"}</b> &nbsp;·&nbsp; highest side lobe <b>${ls.sll === null ? "–" : fmt(ls.sll) + " dB"}</b>`) +
+        (S.gl.length ? ` &nbsp;·&nbsp; <span style="color:${T.H}"><b>grating lobe${S.gl.length > 1 ? "s" : ""} at ${S.gl.map(g => fmt(g) + "°").join(", ")}</b> (d too large for this steering angle)</span>` : "") +
+        (st.r !== Infinity ? `<br>At r = ${fmt(st.r)} λ the far-field steering phases no longer add up coherently: the peak is <b>${fmt(-S.loss)} dB</b> below the far-field value. Focusing (matching the phases to the spherical wave) recovers it.` : "");
+    }
+    draw();
+  }
+
   // ------------------------------------------------------------------ bootstrap
   const DEMOS = {
     "gauss-e": gaussE, "gauss-b": gaussB, faraday, ampere, "em-wave": emWave, dipole,
-    "nf-scan": nfScan, "eh-dipole": ehDipole, "aperture-regions": apertureRegions
+    "nf-scan": nfScan, "eh-dipole": ehDipole, "aperture-regions": apertureRegions,
+    "wire-pattern": wirePattern, "iso-sources": isoSources, "array-factor": arrayFactor
   };
   function init() {
     document.querySelectorAll(".nf-demo:not([data-ready])").forEach(root => {

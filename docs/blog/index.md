@@ -72,9 +72,9 @@ one another, but each post states what it assumes, so you can also jump straight
 | [Near and Far Field from Maxwell's Equations](electromagnetics/near-and-far-field.md) | Electromagnetics | <span class="nf-status ready">published</span> |
 | [Near-Field Measurements in Anechoic Chambers](electromagnetics/near-field-measurements.md) | Electromagnetics | <span class="nf-status ready">published</span> |
 | [E and H in Each Field Region](electromagnetics/field-regions-e-h.md) | Electromagnetics | <span class="nf-status ready">published</span> |
-| [Fields & Radiation Patterns](electromagnetics/fields-and-radiation-patterns.md) | Electromagnetics | <span class="nf-status">outline</span> |
-| [Fields of an Isotropic Antenna](electromagnetics/isotropic-antenna.md) | Electromagnetics | <span class="nf-status">outline</span> |
-| [Antenna Arrays](electromagnetics/antenna-arrays.md) | Electromagnetics | <span class="nf-status">outline</span> |
+| [Fields & Radiation Patterns](electromagnetics/fields-and-radiation-patterns.md) | Electromagnetics | <span class="nf-status ready">published</span> |
+| [Fields of an Isotropic Antenna](electromagnetics/isotropic-antenna.md) | Electromagnetics | <span class="nf-status ready">published</span> |
+| [Antenna Arrays](electromagnetics/antenna-arrays.md) | Electromagnetics | <span class="nf-status ready">published</span> |
 | [Regions & Boundaries](communication/regions-and-boundaries.md) | Communication | <span class="nf-status">outline</span> |
 | [Degrees of Freedom](communication/degrees-of-freedom.md) | Communication | <span class="nf-status">outline</span> |
 | [Near-Field Capacity](communication/capacity.md) | Communication | <span class="nf-status">outline</span> |
