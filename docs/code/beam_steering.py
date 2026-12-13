@@ -3,7 +3,6 @@ beam_steering.py -- figures for "Beam Steering".
 
 Produces
   fig_steering_patterns.png  far-field array factor: steering angle, aperture, grating lobes
-  fig_steering_near.png      a far-field (steered) beam observed at finite distances
 
 Run:  python beam_steering.py [output_dir]
 """
@@ -66,32 +65,3 @@ ax.legend(loc="lower right", fontsize=9)
 fig.savefig(os.path.join(out, "fig_steering_patterns.png"))
 plt.close(fig)
 
-# --------------------------------------------------------------------------
-# 2) A steered beam seen at finite distance: |a(theta0)^H b(r, theta)|^2 vs theta
-# --------------------------------------------------------------------------
-lam = wavelength(28e9)
-N = 128
-y = element_positions(N, lam / 2)
-RD = rayleigh_distance(aperture(N, lam / 2), lam)
-t0 = np.deg2rad(20)
-w = ff_response(t0, y, lam)
-thz = np.deg2rad(np.linspace(5, 35, 2001))
-
-fig, ax = plt.subplots(figsize=(7.5, 4.3))
-for r, c in [(2, PALETTE[1]), (5, PALETTE[3]), (20, PALETTE[2]), (None, PALETTE[0])]:
-    if r is None:
-        g = np.abs(ff_response(thz, y, lam) @ w.conj()) ** 2
-        lab = "far field"
-    else:
-        g = np.abs(nf_response(np.full_like(thz, r), thz, y, lam) @ w.conj()) ** 2
-        lab = f"r = {r} m"
-    ax.plot(np.rad2deg(thz), db(g), lw=2, color=c, label=lab)
-ax.set_ylim(-30, 1)
-ax.set_xlabel(r"angle $\theta$ [deg]")
-ax.set_ylabel(r"$|\mathbf{a}(\theta_0)^H\mathbf{b}(r,\theta)|^2$ [dB]")
-ax.set_title(f"A beam steered to 20° seen at different distances (N = {N}, 28 GHz, "
-             f"2D²/λ ≈ {RD:.0f} m)", fontsize=10.5)
-ax.legend(loc="lower right")
-fig.savefig(os.path.join(out, "fig_steering_near.png"))
-plt.close(fig)
-print("done")

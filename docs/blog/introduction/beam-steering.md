@@ -1,17 +1,16 @@
 ---
 title: Beam Steering
-description: How a far-field beam is formed with linear phase shifts, what controls its width and side lobes, and what happens when the target is in the near field.
+description: How a far-field beam is formed with linear phase shifts, and what controls its width, side lobes and grating lobes.
 ---
 
 # Beam Steering
 
-<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 12 min read &nbsp; · &nbsp; **Category:** Introduction
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 9 min read &nbsp; · &nbsp; **Category:** Introduction
 
 !!! abstract "In this post"
     - Phase-shift beamforming with a ULA and the closed-form **array factor**
     - Beamwidth, side lobes and **grating lobes**, and what sets each of them
     - **DFT codebooks** and beam sweeping, the far-field way of finding users
-    - What a steered beam looks like to a user in the **near field**
 
     **Assumes:** [Array Response Vectors](array-response-vectors.md) (notation $\mathbf{a}(\theta)$, $\mathbf{b}(r,\theta)$, $y_n$, $\delta_n$).
 
@@ -115,32 +114,9 @@ search strategies are:
 - **Exhaustive sweep:** try all $N$ beams, which takes $N$ measurements.
 - **Hierarchical search:** start with a few wide beams and refine, about $2\log_2 N$ measurements.
 
-Both strategies search over **angle only**. In the far field this is enough, but in the near field it
-is not, as the next section shows.
+Both strategies search over **angle only**, which is all a far-field beam can resolve.
 
-## 4. A steered beam seen from the near field
-
-A steered beam is only a "beam" in the far field. Close to the array, a user at the target angle
-$\theta_0$ sees the gain $|\mathbf{a}(\theta_0)^H\mathbf{b}(r,\theta)|^2$, which is **not** the array factor above:
-
-<figure markdown>
-![Steered beam in the near field](../../assets/figures/fig_steering_near.png){ width="640" }
-<figcaption>A 128-element array at 28 GHz steers its beam to 20°. Observed at 20 m (about a quarter of the Rayleigh distance) the pattern is almost the far-field one, about 1 dB down. At 5 m the gain at 20° has dropped by about 11 dB and the energy has smeared into the side lobes. At 2 m there is no recognisable beam at all.</figcaption>
-</figure>
-
-The steered beam "comes into focus" only as $r$ grows toward the Rayleigh distance. For near-field
-users this has three practical consequences:
-
-1. **Gain loss.** The peak gain toward $\theta_0$ drops by several dB (quantified in
-   [Array Response Vectors](array-response-vectors.md#4-what-happens-if-we-ignore-the-near-field)).
-2. **Wrong winner in beam sweeping.** Energy is spread over several DFT beams, so the best codeword
-   can be a neighbour of the true direction, or several codewords tie.
-3. **No distance selectivity.** All users along the direction $\theta_0$ receive the same beam,
-   whatever their distance.
-
-The remedy is to replace the linear phase profile by the **spherical** one: beam focusing.
-
-## 5. Hardware notes
+## 4. Hardware notes
 
 - **Analog beamforming:** one RF chain and $N$ phase shifters, one beam at a time. Usually 2–6-bit
   phase resolution. Quantisation adds side-lobe energy but barely moves the main lobe.
@@ -150,12 +126,11 @@ The remedy is to replace the linear phase profile by the **spherical** one: beam
   direction drifts with frequency (*beam squint*). True-time-delay elements fix this; see
   [Wideband Near Field](../communication/wideband.md).
 
-## 6. Key takeaways
+## 5. Key takeaways
 
 - Steering uses weights $\mathbf{w} = \mathbf{a}(\theta_0)$: equal amplitudes and a **linear** phase across the array.
 - The array factor is $\sin(N\psi/2)/(N\sin(\psi/2))$, which shifts in sine space as the beam is steered.
 - The beamwidth is about $0.886\,\lambda/(D\cos\theta_0)$, the first side lobe is −13.3 dB, and $d \le \lambda/2$ avoids grating lobes.
 - DFT codebooks give $N$ orthogonal beams and a search over **angle only**.
-- Near the array, a steered beam is defocused: it loses gain, spreads in angle and cannot select a distance.
 
-**Next:** [Beam Focusing](beam-focusing.md) replaces the linear phase with the spherical one.
+**Next:** [Beam Focusing](beam-focusing.md) replaces the linear phase with the spherical one, so the beam can target a point instead of a direction.

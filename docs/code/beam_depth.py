@@ -8,7 +8,6 @@ Closed form (ULA, Fresnel approximation, derived in the post):
 with beta3 ~= 10.92 the solution of |int_{-1/2}^{1/2} exp(-j beta x^2) dx|^2 = 1/2.
 
 Produces
-  fig_beam_depth_profiles.png  gain along range for several focal distances, 3-dB intervals
   fig_beam_depth_vs_focus.png  3-dB beam depth vs focal distance: closed form vs exact simulation
 
 Run:  python beam_depth.py [output_dir]
@@ -66,29 +65,6 @@ def simulated_interval(F, theta=0.0):
         hi += 1
     return rs[lo], (rs[hi] if hi < len(g) - 1 else np.inf)
 
-
-# --------------------------------------------------------------------------
-# 1) Gain-vs-range profiles with 3-dB intervals
-# --------------------------------------------------------------------------
-rs = np.logspace(np.log10(1), np.log10(3000), 4000)
-fig, ax = plt.subplots(figsize=(8, 4.4))
-for F, c in [(5, PALETTE[0]), (15, PALETTE[1]), (40, PALETTE[2])]:
-    w = nf_response(F, 0.0, y, lam)
-    g = np.abs(nf_response(rs, np.zeros_like(rs), y, lam) @ w.conj()) ** 2
-    ax.semilogx(rs, 10 * np.log10(np.maximum(g, 1e-6)), lw=2, color=c, label=f"F = {F} m")
-    a, b = analytic_interval(F)
-    ax.axvspan(a, min(b, rs[-1]), color=c, alpha=0.12)
-ax.axhline(-3, color="#455a64", ls=":", lw=1)
-ax.axvline(fmax(0), color="#455a64", ls="-.", lw=1.2)
-ax.text(fmax(0) * 1.06, -20, r"$F_{\max}\approx0.144\cdot2D^2/\lambda$", color="#455a64", fontsize=9)
-ax.set_ylim(-22, 1)
-ax.set_xlabel("distance r along the beam axis [m]")
-ax.set_ylabel("normalised array gain [dB]")
-ax.set_title(f"Shaded: 3-dB beam depth from the closed form (N = {N}, 28 GHz, "
-             f"2D²/λ ≈ {RD:.0f} m)", fontsize=10.5)
-ax.legend(loc="lower left")
-fig.savefig(os.path.join(out, "fig_beam_depth_profiles.png"))
-plt.close(fig)
 
 # --------------------------------------------------------------------------
 # 2) Beam depth vs focal distance: closed form vs simulation, two angles

@@ -3,8 +3,6 @@ beam_focusing.py -- figures for "Beam Focusing".
 
 Produces
   fig_focus_range.png          gain along the range axis: focusing at several distances vs steering
-  fig_distance_multiplexing.png  correlation between two users at the same angle
-  fig_focus_sampling.png       correlation depends (approximately) only on cos^2(theta)/r
 
 Run:  python beam_focusing.py [output_dir]
 """
@@ -58,47 +56,3 @@ ax.legend(loc="lower left", fontsize=9)
 fig.savefig(os.path.join(out, "fig_focus_range.png"))
 plt.close(fig)
 
-# --------------------------------------------------------------------------
-# 2) Distance-domain multiplexing: correlation between two users at the same angle
-# --------------------------------------------------------------------------
-r1 = 4.0
-rs = np.logspace(np.log10(1), np.log10(500), 3000)
-fig, ax = plt.subplots(figsize=(7.8, 4.4))
-for Nn, c in [(64, PALETTE[1]), (128, PALETTE[3]), (256, PALETTE[2])]:
-    yy = element_positions(Nn, lam / 2)
-    b1 = nf_response(r1, 0.0, yy, lam)
-    corr = np.abs(nf_response(rs, np.zeros_like(rs), yy, lam) @ b1.conj()) ** 2
-    ax.semilogx(rs, db(corr), lw=2, color=c, label=f"N = {Nn}")
-ax.axhline(0, color=PALETTE[0], ls="--", lw=1.6, label="far-field model (always 0 dB)")
-ax.axvline(r1, color="#455a64", ls=":", lw=1)
-ax.text(r1 * 1.05, -27, "user 1 at 4 m", color="#455a64", fontsize=9)
-ax.set_ylim(-30, 2)
-ax.set_xlabel("distance of user 2 (same angle, broadside) [m]")
-ax.set_ylabel(r"$|\mathbf{b}(r_1,0)^H\mathbf{b}(r_2,0)|^2$ [dB]")
-ax.set_title("Two users in the same direction can be separated by distance")
-ax.legend(loc="lower right", fontsize=9)
-fig.savefig(os.path.join(out, "fig_distance_multiplexing.png"))
-plt.close(fig)
-
-# --------------------------------------------------------------------------
-# 3) Correlation vs the "Fresnel distance coordinate" u = cos^2(theta)/r
-# --------------------------------------------------------------------------
-fig, ax = plt.subplots(figsize=(7.8, 4.2))
-for tdeg, r0, c in [(0, 5.0, PALETTE[0]), (40, 5.0 * np.cos(np.deg2rad(40)) ** 2, PALETTE[1]),
-                    (60, 5.0 * np.cos(np.deg2rad(60)) ** 2, PALETTE[2])]:
-    t = np.deg2rad(tdeg)
-    b0 = nf_response(r0, t, y, lam)
-    u0 = np.cos(t) ** 2 / r0
-    us = np.linspace(u0 - 0.15, u0 + 0.15, 1500)
-    us = us[us > 1e-4]
-    rr = np.cos(t) ** 2 / us
-    corr = np.abs(nf_response(rr, np.full_like(rr, t), y, lam) @ b0.conj()) ** 2
-    ax.plot(us - u0, corr, lw=2, color=c,
-            label=fr"$\theta$ = {tdeg}°, $r_0$ = {r0:.2f} m")
-ax.set_xlabel(r"$\cos^2\theta/r \;-\; \cos^2\theta/r_0$  [1/m]")
-ax.set_ylabel(r"$|\mathbf{b}(r_0,\theta)^H\mathbf{b}(r,\theta)|^2$")
-ax.set_title("Same curve for every angle: sample distance uniformly in cos²θ / r")
-ax.legend(fontsize=9)
-fig.savefig(os.path.join(out, "fig_focus_sampling.png"))
-plt.close(fig)
-print("done")
