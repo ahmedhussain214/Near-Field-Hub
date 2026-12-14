@@ -83,7 +83,7 @@ f_D \;\ll\; \Delta f \;\ll\; B_c
 $$
 
 Each subcarrier then sits in the **flat and slow** corner: one complex gain per subcarrier and per symbol, which one pilot
-can measure and one division can undo. That is Part 3.
+can measure and one division can undo. That is [OFDM](ofdm.md), in Part 3.
 
 Two common confusions:
 

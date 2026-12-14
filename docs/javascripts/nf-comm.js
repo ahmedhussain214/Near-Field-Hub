@@ -1557,11 +1557,460 @@
     onTheme(draw); regen();
   }
 
+  // ================================================================== Part 3 helpers
+  const cnorm = (r, i) => r * r + i * i;
+  function randSyms(C, n, rn) { const s = []; for (let i = 0; i < n; i++) s.push(Math.floor(rn() * C.M)); return s; }
+
+  // ================================================================== C20. inter-symbol interference
+  function isiDemo(root) {
+    const W = 760, H = 440, AL = 0.35, NSYM = 20000;
+    const st = { tau: 1.3, adb: -6, snr: 30, mod: "qpsk", seed: 1 };
+    const s0 = sl("Echo delay τ", 0, 4, 0.05, st.tau, v => v.toFixed(2) + " symbols", v => { st.tau = v; upd(); });
+    const s1 = sl("Echo strength", -20, 0, 0.5, st.adb, v => v + " dB", v => { st.adb = v; upd(); });
+    const s2 = sl("SNR", 5, 40, 1, st.snr, v => v + " dB", v => { st.snr = v; upd(); });
+    const s3 = selectCtrl("Modulation", [["qpsk", "QPSK"], ["qam16", "16-QAM"]], v => { st.mod = v; upd(); });
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, s3.row],
+      "Top: the in-phase part of the received signal over 12 symbols: the direct path (blue), the echo (red, delayed by τ) and their sum (black). Dots are the samples the receiver takes, once per symbol. Bottom left: the sampled symbol stream as an equivalent discrete channel: tap 0 is the wanted symbol, the other taps are earlier symbols leaking in. Bottom right: the received constellation, 20 000 symbols.");
+    const R0 = { x: 56, y: 30, w: 676, h: 150 }, R1 = { x: 56, y: 236, w: 300, h: 150 }, R2 = { x: 470, y: 216, w: 190, h: 190 };
+    const PH = Math.PI / 3;
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const C = constel(st.mod), a = Math.pow(10, st.adb / 20), ar = a * Math.cos(PH), ai = a * Math.sin(PH), rn = rng(st.seed * 31 + 7);
+      // equivalent discrete taps h_m = delta_m + a e^{j phi} p(mT - tau)
+      const M0 = -3, M1 = 8, hr = [], hi = [];
+      for (let m = M0; m <= M1; m++) { const p = rcPulse(m - st.tau, AL); hr.push((m === 0 ? 1 : 0) + ar * p); hi.push(ai * p); }
+      const i0 = -M0;
+      // waveform
+      const syms = randSyms(C, 40, rng(5)), K = 12, x0 = 4, ts = [], dI = [], eI = [], yI = [];
+      for (let i = 0; i <= 600; i++) {
+        const t = x0 + K * i / 600; let d = 0, e = 0;
+        for (let k = 0; k < 40; k++) { const p = rcPulse(t - k, AL), q = rcPulse(t - k - st.tau, AL), s = C.pts[syms[k]]; d += s[0] * p; e += (ar * s[0] - ai * s[1]) * q; }
+        ts.push(t - x0); dI.push(d); eI.push(e); yI.push(d + e);
+      }
+      const yl = 2.2;
+      ctx.fillStyle = T.panel; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
+      axes(ctx, T, R0, 0, K, -yl, yl, "time (symbols)", "in-phase", { nx: 12, ny: 2, fy: v => v.toFixed(0) });
+      plotLines(ctx, R0, ts, [{ y: dI, c: T.E, w: 1.5 }, { y: eI, c: T.H, w: 1.3, dash: [5, 3] }, { y: yI, c: T.fg, w: 2 }], 0, K, -yl, yl);
+      for (let k = 0; k <= K; k++) {
+        const t = k; let y = 0; for (let j = 0; j < 40; j++) { const s = C.pts[syms[j]]; y += s[0] * rcPulse(t + x0 - j, AL) + (ar * s[0] - ai * s[1]) * rcPulse(t + x0 - j - st.tau, AL); }
+        ctx.fillStyle = T.fg; ctx.beginPath(); ctx.arc(mapX(R0, t, 0, K), mapY(R0, y, -yl, yl), 3, 0, 7); ctx.fill();
+        ctx.fillStyle = T.E; ctx.beginPath(); ctx.arc(mapX(R0, t, 0, K), mapY(R0, C.pts[syms[k + x0]][0], -yl, yl), 2.2, 0, 7); ctx.fill();
+      }
+      legend(ctx, T, R0.x + R0.w - 300, R0.y + 14, [[T.E, "direct path", "line"]]); legend(ctx, T, R0.x + R0.w - 200, R0.y + 14, [[T.H, "echo", "line"]]); legend(ctx, T, R0.x + R0.w - 120, R0.y + 14, [[T.fg, "received", "line"]]);
+      title(ctx, T, "What arrives: direct path + echo", R0.x, R0.y - 10);
+      // taps
+      ctx.fillStyle = T.panel; ctx.fillRect(R1.x, R1.y, R1.w, R1.h);
+      axes(ctx, T, R1, M0 - 0.5, M1 + 0.5, 0, 1.3, "tap m (symbol periods)", "|h_m|", { nx: 11, ny: 3, fy: v => v.toFixed(1), ylOff: 30 });
+      for (let m = M0; m <= M1; m++) {
+        const v = Math.hypot(hr[m - M0], hi[m - M0]), X = mapX(R1, m, M0 - 0.5, M1 + 0.5), Y = mapY(R1, Math.min(1.3, v), 0, 1.3);
+        ctx.strokeStyle = m === 0 ? T.E : T.H; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X, R1.y + R1.h); ctx.lineTo(X, Y); ctx.stroke();
+        ctx.fillStyle = m === 0 ? T.E : T.H; ctx.beginPath(); ctx.arc(X, Y, 3.5, 0, 7); ctx.fill();
+      }
+      title(ctx, T, "Equivalent discrete channel h_m", R1.x, R1.y - 10);
+      let isi = 0; for (let m = M0; m <= M1; m++) if (m) isi += cnorm(hr[m - M0], hi[m - M0]);
+      const g0 = cnorm(hr[i0], hi[i0]), sir = 10 * Math.log10(g0 / Math.max(isi, 1e-12));
+      // constellation with one-tap gain correction
+      const N0 = 1 / Math.pow(10, st.snr / 10), sg = Math.sqrt(N0 / 2), cl = []; let se = 0;
+      const s = randSyms(C, NSYM + 12, rn), inv = 1 / g0;
+      for (let n = 12; n < NSYM + 12; n++) {
+        let yr = sg * gauss(rn), yi = sg * gauss(rn);
+        for (let m = M0; m <= M1; m++) { const k = n - m; if (k < 0 || k >= s.length) continue; const p = C.pts[s[k]], a1 = hr[m - M0], b1 = hi[m - M0]; yr += a1 * p[0] - b1 * p[1]; yi += a1 * p[1] + b1 * p[0]; }
+        const zr = (yr * hr[i0] + yi * hi[i0]) * inv, zi = (yi * hr[i0] - yr * hi[i0]) * inv;
+        if (nearest(C, zr, zi) !== s[n]) se++;
+        if (n < 2012) cl.push([zr, zi]);
+      }
+      const S = constPanel(ctx, T, R2, C, 1.7);
+      S.cloud(cl, T.dark ? "rgba(124,180,255,.45)" : "rgba(29,78,216,.35)", 1.1);
+      C.pts.forEach(q => { ctx.fillStyle = T.fg; ctx.beginPath(); ctx.arc(S.sx(q[0]), S.sy(q[1]), 2.4, 0, 7); ctx.fill(); });
+      title(ctx, T, "Received constellation", R2.x, R2.y - 10);
+      readout.innerHTML = `Signal-to-ISI ratio <b>${isi > 1e-10 ? fmt(sir, "dB") : "∞"}</b> (noise: ${st.snr} dB). Symbol error rate <b>${se ? (se / NSYM).toExponential(1) : "< 5e-5"}</b>. ` +
+        (st.tau < 0.05 ? `With no delay, the echo only changes the gain of tap 0: no ISI, just (flat) fading.` :
+          Math.abs(st.tau - Math.round(st.tau)) < 0.05 ? `With τ a whole number of symbols, the echo lands exactly on one earlier symbol: one strong ISI tap.` :
+          `A fractional delay spreads the echo over several taps through the pulse tails.`) + ` More SNR cannot fix ISI: it is interference from your own signal, and it grows with the signal.`;
+    }
+    onTheme(draw); draw();
+  }
+
+  // ================================================================== C21. OFDM with cyclic prefix
+  function ofdmDemo(root) {
+    const W = 760, H = 470, N = 64, NB = 40;
+    const st = { d: 6, ncp: 8, adb: -2, snr: 25, mod: "qam16", seed: 1 };
+    const s0 = sl("Echo delay", 0, 24, 1, st.d, v => v + " samples", v => { st.d = v; upd(); });
+    const s1 = sl("Echo strength", -15, 0, 0.5, st.adb, v => v + " dB", v => { st.adb = v; upd(); });
+    const s2 = sl("Cyclic prefix length", 0, 16, 1, st.ncp, v => v + " samples (" + (100 * v / (N + v)).toFixed(0) + " % overhead)", v => { st.ncp = v; upd(); });
+    const s3 = sl("SNR", 5, 40, 1, st.snr, v => v + " dB", v => { st.snr = v; upd(); });
+    const s4 = selectCtrl("Modulation", [["qpsk", "QPSK"], ["qam16", "16-QAM"]], v => { st.mod = v; upd(); }); s4.sel.value = st.mod;
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, s3.row, s4.row],
+      "A complete OFDM link with 64 subcarriers. Top: the magnitude of two consecutive OFDM symbols in time, with the cyclic prefix shaded, and the echo of the first symbol (red) spilling into the next one. The bracket is the FFT window the receiver uses. Bottom left: the channel gain on each subcarrier: the channel is frequency-selective, but each subcarrier sees a single complex number. Bottom right: all 40 × 64 received symbols after a one-tap equalizer per subcarrier.");
+    const R0 = { x: 56, y: 30, w: 676, h: 130 }, R1 = { x: 56, y: 234, w: 330, h: 170 }, R2 = { x: 500, y: 214, w: 210, h: 210 };
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const C = constel(st.mod), a = Math.pow(10, st.adb / 20), ph = 2.1, hr = [1, a * Math.cos(ph)], hi = [0, a * Math.sin(ph)], dl = [0, st.d];
+      const L = N + st.ncp, rn = rng(st.seed * 101 + 3), tx = [], XS = [];
+      for (let b = 0; b < NB; b++) {
+        const s = randSyms(C, N, rn), re = new Float64Array(N), im = new Float64Array(N);
+        for (let k = 0; k < N; k++) { re[k] = C.pts[s[k]][0]; im[k] = C.pts[s[k]][1]; }
+        XS.push(s); fft(re, im, true);
+        const sc = 1 / Math.sqrt(N);
+        for (let n = N - st.ncp; n < N; n++) tx.push([re[n] * sc, im[n] * sc]);
+        for (let n = 0; n < N; n++) tx.push([re[n] * sc, im[n] * sc]);
+      }
+      const rx = tx.map(() => [0, 0]), N0 = 1 / Math.pow(10, st.snr / 10), sg = Math.sqrt(N0 / 2);
+      for (let n = 0; n < tx.length; n++) for (let p = 0; p < 2; p++) { const m = n - dl[p]; if (m < 0) continue; const x = tx[m]; rx[n][0] += hr[p] * x[0] - hi[p] * x[1]; rx[n][1] += hr[p] * x[1] + hi[p] * x[0]; }
+      const Hk = []; for (let k = 0; k < N; k++) { let r = 0, i = 0; for (let p = 0; p < 2; p++) { const w = -2 * Math.PI * k * dl[p] / N; r += hr[p] * Math.cos(w) - hi[p] * Math.sin(w); i += hr[p] * Math.sin(w) + hi[p] * Math.cos(w); } Hk.push([r, i]); }
+      const pts = []; let se = 0, ev = 0;
+      for (let b = 0; b < NB; b++) {
+        const re = new Float64Array(N), im = new Float64Array(N), o = b * L + st.ncp;
+        for (let n = 0; n < N; n++) { re[n] = rx[o + n][0] + sg * gauss(rn); im[n] = rx[o + n][1] + sg * gauss(rn); }
+        fft(re, im); const sc = 1 / Math.sqrt(N);
+        for (let k = 0; k < N; k++) {
+          const yr = re[k] * sc, yi = im[k] * sc, [cr, ci] = Hk[k], d = cr * cr + ci * ci, zr = (yr * cr + yi * ci) / d, zi = (yi * cr - yr * ci) / d;
+          pts.push([zr, zi]); const s = XS[b][k]; if (nearest(C, zr, zi) !== s) se++; ev += cnorm(zr - C.pts[s][0], zi - C.pts[s][1]);
+        }
+      }
+      const evm = 10 * Math.log10(ev / (NB * N));
+      // time panel: two symbols
+      const n0 = 0, n1 = 2 * L, mag = n => Math.hypot(tx[n][0], tx[n][1]), ym = 3;
+      ctx.fillStyle = T.panel; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
+      ctx.fillStyle = T.dark ? "rgba(255,179,71,.16)" : "rgba(224,123,0,.12)";
+      for (let b = 0; b < 2; b++) ctx.fillRect(mapX(R0, b * L, n0, n1), R0.y, st.ncp / (n1 - n0) * R0.w, R0.h);
+      axes(ctx, T, R0, n0, n1, 0, ym, "sample index", "|x[n]|", { nx: 8, ny: 2, fy: v => v.toFixed(1) });
+      const xs = [], y1 = [], y2 = [], ye = [];
+      for (let n = n0; n < n1; n++) { xs.push(n); y1.push(n < L ? mag(n) : NaN); y2.push(n >= L ? mag(n) : NaN); ye.push(n - st.d >= 0 && n - st.d < L && n >= L ? a * mag(n - st.d) : NaN); }
+      plotLines(ctx, R0, xs, [{ y: y1, c: T.E, w: 1.4 }, { y: y2, c: T.acc, w: 1.4 }, { y: ye, c: T.H, w: 1.6 }], n0, n1, 0, ym);
+      label(ctx, T, "CP", mapX(R0, st.ncp / 2, n0, n1), R0.y + 12, "center", T.amber, "600 10px Inter, sans-serif");
+      label(ctx, T, "CP", mapX(R0, L + st.ncp / 2, n0, n1), R0.y + 12, "center", T.amber, "600 10px Inter, sans-serif");
+      const wx0 = mapX(R0, L + st.ncp, n0, n1), wx1 = mapX(R0, 2 * L, n0, n1), wy = R0.y + R0.h - 6;
+      ctx.strokeStyle = T.fg; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(wx0, wy - 6); ctx.lineTo(wx0, wy); ctx.lineTo(wx1, wy); ctx.lineTo(wx1, wy - 6); ctx.stroke();
+      label(ctx, T, "FFT window of symbol 2", (wx0 + wx1) / 2, wy - 4, "center", T.fg);
+      const spill = st.d > st.ncp;
+      if (st.d > 0) { const ex = mapX(R0, L + st.d, n0, n1); ctx.fillStyle = spill ? T.H : T.acc; ctx.beginPath(); ctx.arc(ex, R0.y + 30, 4, 0, 7); ctx.fill(); label(ctx, T, spill ? "echo of symbol 1 inside the window: interference" : "echo of symbol 1 ends inside the CP", ex + 8, R0.y + 34, "left", spill ? T.H : T.acc, "600 10.5px Inter, sans-serif"); }
+      title(ctx, T, "Two OFDM symbols in time (symbol 1 blue, symbol 2 teal, echo of symbol 1 red)", R0.x, R0.y - 10);
+      // channel per subcarrier
+      ctx.fillStyle = T.panel; ctx.fillRect(R1.x, R1.y, R1.w, R1.h);
+      axes(ctx, T, R1, -0.5, N - 0.5, -20, 10, "subcarrier k", "|H[k]|² (dB)", { nx: 8, ny: 3, fy: v => v, ylOff: 34 });
+      const fx = [], fy = []; for (let i = 0; i <= 640; i++) { const f = i / 10 - 0.5; let r = 0, im2 = 0; for (let p = 0; p < 2; p++) { const w = -2 * Math.PI * f * dl[p] / N; r += hr[p] * Math.cos(w) - hi[p] * Math.sin(w); im2 += hr[p] * Math.sin(w) + hi[p] * Math.cos(w); } fx.push(f); fy.push(10 * Math.log10(r * r + im2 * im2 + 1e-9)); }
+      plotLines(ctx, R1, fx, [{ y: fy, c: T.line, w: 1.2 }], -0.5, N - 0.5, -20, 10);
+      ctx.fillStyle = T.E; Hk.forEach((h, k) => { const X = mapX(R1, k, -0.5, N - 0.5), Y = mapY(R1, Math.max(-20, 10 * Math.log10(cnorm(h[0], h[1]) + 1e-9)), -20, 10); ctx.fillRect(X - 1.6, Y - 1.6, 3.2, 3.2); });
+      title(ctx, T, "Channel on each subcarrier", R1.x, R1.y - 10);
+      // constellation
+      const S = constPanel(ctx, T, R2, C, 1.6);
+      S.cloud(pts, T.dark ? "rgba(124,180,255,.45)" : "rgba(29,78,216,.35)", 1.1);
+      C.pts.forEach(q => { ctx.fillStyle = T.fg; ctx.beginPath(); ctx.arc(S.sx(q[0]), S.sy(q[1]), 2.4, 0, 7); ctx.fill(); });
+      title(ctx, T, "After one-tap equalization", R2.x, R2.y - 10);
+      readout.innerHTML = `Echo ${st.d} samples, cyclic prefix ${st.ncp} samples: <b>${spill ? "the echo is longer than the prefix" : "the prefix absorbs the echo"}</b>. EVM <b>${fmt(evm, "dB")}</b> (noise alone: −${st.snr} dB), symbol errors <b>${se}</b> of ${NB * N}. ` +
+        (spill ? `The tail of the previous symbol and the broken cyclic structure cause inter-symbol and inter-carrier interference that no one-tap equalizer can remove.` :
+          `The channel is a circular convolution inside the FFT window, so Y[k] = H[k]·X[k] + noise on every subcarrier, and dividing by H[k] undoes it. Subcarriers in a deep fade come out noisy.`) +
+        ` Prefix overhead: ${(100 * st.ncp / L).toFixed(1)} % of the time.`;
+    }
+    onTheme(draw); draw();
+  }
+
+  // ================================================================== C22. inter-carrier interference
+  function iciDemo(root) {
+    const W = 760, H = 420, N = 64, NB = 60;
+    const st = { eps: 0.1, snr: 35, seed: 1, anim: false, t: 0 };
+    const s0 = sl("Frequency offset ε (fraction of the subcarrier spacing)", 0, 0.5, 0.01, st.eps, v => v.toFixed(2), v => { st.eps = v; upd(); });
+    const s1 = sl("SNR", 10, 45, 1, st.snr, v => v + " dB", v => { st.snr = v; upd(); });
+    const b0 = button("Sweep ε", () => { st.anim = !st.anim; b0.textContent = st.anim ? "Stop" : "Sweep ε"; });
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, b0],
+      "Left: the spectra of five neighbouring subcarriers, each a sinc. The receiver's FFT samples them at whole multiples of the spacing (dashed lines). With no offset each sample sees only its own subcarrier, because all others cross zero there. Shift every subcarrier by ε and the samples catch the neighbours' sidelobes: inter-carrier interference. Right: 16-QAM after the FFT (common phase removed).");
+    const R0 = { x: 56, y: 34, w: 380, h: 300 }, R1 = { x: 500, y: 40, w: 230, h: 230 };
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const e = st.eps, cols = [T.violet, T.amber, T.E, T.acc, T.H];
+      ctx.fillStyle = T.panel; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
+      axes(ctx, T, R0, -3.5, 3.5, -0.3, 1.1, "frequency (subcarrier spacings)", "amplitude", { nx: 7, ny: 4, fy: v => v.toFixed(1) });
+      hline(ctx, R0, mapY(R0, 0, -0.3, 1.1), T.line, [2, 3], 1);
+      for (let k = -3; k <= 3; k++) vline(ctx, R0, mapX(R0, k, -3.5, 3.5), T.line, [3, 4], 1);
+      const xs = []; for (let i = 0; i <= 700; i++) xs.push(-3.5 + 7 * i / 700);
+      plotLines(ctx, R0, xs, [-2, -1, 0, 1, 2].map((k, j) => ({ y: xs.map(f => sinc(f - k - e)), c: cols[j], w: k === 0 ? 2.4 : 1.4 })), -3.5, 3.5, -0.3, 1.1);
+      for (let k = -2; k <= 2; k++) {
+        const X = mapX(R0, 0, -3.5, 3.5), v = sinc(0 - k - e);
+        ctx.fillStyle = cols[k + 2]; ctx.beginPath(); ctx.arc(X, mapY(R0, v, -0.3, 1.1), k === 0 ? 5 : 3.5, 0, 7); ctx.fill();
+      }
+      label(ctx, T, "samples taken for subcarrier 0", mapX(R0, 0, -3.5, 3.5) + 8, R0.y + 14, "left", T.fg);
+      title(ctx, T, "Five subcarriers, offset by ε = " + e.toFixed(2), R0.x, R0.y - 12);
+      // simulation
+      const C = constel("qam16"), rn = rng(st.seed * 17 + 1), N0 = 1 / Math.pow(10, st.snr / 10), sg = Math.sqrt(N0 / 2), pts = [];
+      let ps = 0, pe = 0;
+      for (let b = 0; b < NB; b++) {
+        const s = randSyms(C, N, rn), re = new Float64Array(N), im = new Float64Array(N);
+        for (let k = 0; k < N; k++) { re[k] = C.pts[s[k]][0]; im[k] = C.pts[s[k]][1]; }
+        fft(re, im, true);
+        for (let n = 0; n < N; n++) { const a = 2 * Math.PI * e * n / N, c = Math.cos(a), sn = Math.sin(a), r = re[n] / N, i = im[n] / N; re[n] = r * c - i * sn + sg * gauss(rn) / Math.sqrt(N); im[n] = r * sn + i * c + sg * gauss(rn) / Math.sqrt(N); }
+        fft(re, im);
+        const cpe = Math.PI * e * (N - 1) / N, cc = Math.cos(-cpe), cs = Math.sin(-cpe), g = Math.sin(Math.PI * e) / (N * Math.sin(Math.PI * e / N) || 1) || 1;
+        for (let k = 0; k < N; k++) {
+          const zr = (re[k] * cc - im[k] * cs) / g, zi = (re[k] * cs + im[k] * cc) / g, q = C.pts[s[k]];
+          pts.push([zr, zi]); ps += cnorm(q[0], q[1]); pe += cnorm(zr - q[0], zi - q[1]);
+        }
+      }
+      const S = constPanel(ctx, T, R1, C, 1.6);
+      S.cloud(pts, T.dark ? "rgba(124,180,255,.45)" : "rgba(29,78,216,.35)", 1.1);
+      C.pts.forEach(q => { ctx.fillStyle = T.fg; ctx.beginPath(); ctx.arc(S.sx(q[0]), S.sy(q[1]), 2.4, 0, 7); ctx.fill(); });
+      title(ctx, T, "16-QAM after the FFT", R1.x, R1.y - 10);
+      const sig = e > 0 ? Math.pow(sinc(e), 2) : 1, theo = e > 0 ? 10 * Math.log10(sig / (1 - sig)) : Infinity;
+      const meas = 10 * Math.log10(ps / pe);
+      ctx.font = "11px Inter, sans-serif"; let ly = R1.y + R1.h + 30;
+      [["useful power on own subcarrier: " + fmt(10 * Math.log10(sig), "dB"), T.E], ["signal-to-ICI (theory): " + (isFinite(theo) ? fmt(theo, "dB") : "∞"), T.H], ["measured SINR (ICI + noise): " + fmt(meas, "dB"), T.fg], ["at 30 kHz spacing, ε = " + e.toFixed(2) + " is " + fmtHz(e * 30e3), T.muted]].forEach(([t, c]) => { label(ctx, T, t, R1.x - 30, ly, "left", c); ly += 17; });
+      readout.innerHTML = `ε = ${e.toFixed(2)}: each subcarrier keeps sinc²(ε) = <b>${(100 * sig).toFixed(1)} %</b> of its power and the rest leaks to its neighbours. Signal-to-ICI ratio <b>${isFinite(theo) ? fmt(theo, "dB") : "∞"}</b>, measured SINR <b>${fmt(meas, "dB")}</b>. ` +
+        `For 16-QAM you need roughly 20 dB, so the offset must stay below a few percent of the subcarrier spacing. Causes: oscillator mismatch (CFO) and Doppler; with motion, ε ≈ f_D/Δf.`;
+    }
+    runLoop(root, dt => { if (!st.anim) return; st.t += dt; st.eps = 0.25 - 0.25 * Math.cos(st.t * 0.9); s0.inp.value = st.eps.toFixed(2); s0.out.textContent = st.eps.toFixed(2); draw(); });
+    onTheme(draw); draw();
+  }
+
+  // ================================================================== C23. diversity
+  function mrcBer(g, L) {             // BPSK, L i.i.d. Rayleigh branches, average SNR g per branch, MRC
+    const mu = Math.sqrt(g / (1 + g)), a = (1 - mu) / 2, b = (1 + mu) / 2; let s = 0, c = 1;
+    for (let k = 0; k < L; k++) { if (k > 0) c = c * (L - 1 + k) / k; s += c * Math.pow(b, k); }
+    return Math.pow(a, L) * s;
+  }
+  function scBer(g, L) {              // selection combining, numerical average of Q(sqrt(2x)) over the max of L exponentials
+    const n = 1500, xm = 40 * g + 20, h = xm / n; let s = 0;
+    for (let i = 0; i <= n; i++) { const x = i * h, e = Math.exp(-x / g), f = L / g * e * Math.pow(1 - e, L - 1); s += (i === 0 || i === n ? 0.5 : 1) * Qf(Math.sqrt(2 * x)) * f; }
+    return s * h;
+  }
+  function diversityDemo(root) {
+    const W = 760, H = 470, NP = 16, WIN = 500;
+    const st = { L: 2, comb: "mrc", snr: 10, t: 0, run: true };
+    const s0 = sl("Diversity branches L", 1, 8, 1, st.L, v => v, v => { st.L = v; regen(); });
+    const s1 = selectCtrl("Combining", [["mrc", "maximum-ratio (MRC)"], ["sc", "selection (best branch)"]], v => { st.comb = v; regen(); });
+    const s2 = sl("Average SNR per branch", 0, 30, 1, st.snr, v => v + " dB", v => { st.snr = v; regen(); });
+    const b0 = button("Pause", () => { st.run = !st.run; b0.textContent = st.run ? "Pause" : "Play"; });
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, b0],
+      "Top: the SNR of L independently fading copies of the same signal (thin lines: antennas far enough apart, or different frequencies or times) and of their combination (thick). Bottom: bit error rate of BPSK against the average SNR per branch. Each extra branch makes the curve steeper: the error rate falls as SNR^(−L). The dot is measured over 200 000 symbols.");
+    const R0 = { x: 56, y: 30, w: 676, h: 170 }, R1 = { x: 56, y: 262, w: 420, h: 160 };
+    let P = null;
+    function regen() {
+      const rn = rng(17), br = [];
+      for (let l = 0; l < 8; l++) { const th = [], ph = []; for (let i = 0; i < NP; i++) { th.push(2 * Math.PI * rn()); ph.push(2 * Math.PI * rn()); } br.push({ th, ph }); }
+      const g = Math.pow(10, st.snr / 10), rm = rng(99), NT = 200000; let err = 0;
+      for (let n = 0; n < NT; n++) {
+        let comb = 0;
+        for (let l = 0; l < st.L; l++) { const x = g * (Math.pow(gauss(rm), 2) + Math.pow(gauss(rm), 2)) / 2; comb = st.comb === "mrc" ? comb + x : Math.max(comb, x); }
+        const y = Math.sqrt(2 * comb) + gauss(rm); if (y < 0) err++;
+      }
+      P = { br, meas: err / NT, g };
+    }
+    const hAt = (b, x) => { let r = 0, i = 0; for (let k = 0; k < NP; k++) { const a = b.ph[k] + 2 * Math.PI * x * Math.cos(b.th[k]); r += Math.cos(a); i += Math.sin(a); } return (r * r + i * i) / NP; };
+    function draw() {
+      if (!P) return;
+      const T = theme(); frame(ctx, T, W, H);
+      const cols = [T.E, T.H, T.acc, T.amber, T.violet, T.E, T.H, T.acc], xs = [], tr = [], cb = [];
+      for (let l = 0; l < st.L; l++) tr.push([]);
+      let below1 = 0, belowC = 0;
+      for (let i = 0; i <= WIN; i++) {
+        const x = st.t + 10 * i / WIN; xs.push(10 * i / WIN); let c = 0;
+        for (let l = 0; l < st.L; l++) { const v = P.g * hAt(P.br[l], x + 37 * l); tr[l].push(10 * Math.log10(v + 1e-9)); c = st.comb === "mrc" ? c + v : Math.max(c, v); }
+        cb.push(10 * Math.log10(c + 1e-9)); if (tr[0][i] < 0) below1++; if (cb[i] < 0) belowC++;
+      }
+      const Y0 = -20, Y1 = Math.max(30, st.snr + 18);
+      ctx.fillStyle = T.panel; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
+      axes(ctx, T, R0, 0, 10, Y0, Y1, "distance travelled (wavelengths)", "SNR (dB)", { nx: 10, ny: 4, fy: v => v });
+      plotLines(ctx, R0, xs, tr.map((y, l) => ({ y, c: cols[l], w: 1 })).concat([{ y: cb, c: T.fg, w: 2.4 }]), 0, 10, Y0, Y1);
+      hline(ctx, R0, mapY(R0, 0, Y0, Y1), T.H, [5, 3], 1.2); label(ctx, T, "0 dB", R0.x + R0.w - 4, mapY(R0, 0, Y0, Y1) - 4, "right", T.H);
+      title(ctx, T, st.L + (st.L > 1 ? " fading branches" : " branch") + " and the " + (st.comb === "mrc" ? "MRC sum" : "best branch") + " (black)", R0.x, R0.y - 10);
+      // BER curves
+      const fn = st.comb === "mrc" ? mrcBer : scBer, sx = []; for (let s = 0; s <= 30; s += 0.5) sx.push(s);
+      ctx.fillStyle = T.panel; ctx.fillRect(R1.x, R1.y, R1.w, R1.h);
+      axes(ctx, T, R1, 0, 30, -7, 0, "average SNR per branch (dB)", "bit error rate", { ny: 7, fy: logFmt, ylOff: 40 });
+      const ser = [1, 2, 4, 8].map((L, j) => ({ y: sx.map(s => Math.log10(fn(Math.pow(10, s / 10), L))), c: [T.H, T.amber, T.acc, T.violet][j], w: L === st.L ? 2.6 : 1.2 }));
+      ser.push({ y: sx.map(s => Math.log10(Qf(Math.sqrt(2 * Math.pow(10, s / 10))))), c: T.line, w: 1.4, dash: [5, 3] });
+      if (![1, 2, 4, 8].includes(st.L)) ser.push({ y: sx.map(s => Math.log10(fn(Math.pow(10, s / 10), st.L))), c: T.fg, w: 2.6 });
+      plotLines(ctx, R1, sx, ser, 0, 30, -7, 0);
+      if (P.meas > 0) { ctx.fillStyle = T.fg; ctx.beginPath(); ctx.arc(mapX(R1, st.snr, 0, 30), mapY(R1, Math.log10(P.meas), -7, 0), 5, 0, 7); ctx.fill(); }
+      legend(ctx, T, R1.x + R1.w + 18, R1.y + 16, [[T.H, "L = 1 (no diversity)", "line"], [T.amber, "L = 2", "line"], [T.acc, "L = 4", "line"], [T.violet, "L = 8", "line"], [T.line, "no fading (AWGN)", "line"]]);
+      title(ctx, T, "BPSK bit error rate, " + (st.comb === "mrc" ? "maximum-ratio" : "selection") + " combining", R1.x, R1.y - 10);
+      const th = fn(P.g, st.L), one = fn(P.g, 1);
+      readout.innerHTML = `At ${st.snr} dB per branch: one branch gives BER <b>${one.toExponential(1)}</b>; ${st.L} branches with ${st.comb === "mrc" ? "MRC" : "selection"} give <b>${th.toExponential(1)}</b> (measured ${P.meas > 0 ? P.meas.toExponential(1) : "< 5e-6"}). ` +
+        `In this window the combined SNR is below 0 dB <b>${(100 * belowC / (WIN + 1)).toFixed(1)} %</b> of the time, against ${(100 * below1 / (WIN + 1)).toFixed(1)} % for one branch. ` +
+        (st.comb === "mrc" ? `MRC also adds the powers, a further array gain of 10 log₁₀ L = ${fmt(10 * Math.log10(st.L), "dB")}.` : `Selection keeps the diversity order but loses the array gain of MRC.`);
+    }
+    runLoop(root, dt => { if (st.run && P) { st.t += dt * 0.8; draw(); } });
+    onTheme(draw); regen(); draw();
+  }
+
+  // ================================================================== C24. capacity: AWGN, fading, bandwidth
+  function E1(x) {                    // exponential integral E1(x), x > 0
+    if (x < 1) { let s = -0.5772156649 - Math.log(x), t = 1; for (let k = 1; k < 60; k++) { t *= -x / k; s -= t / k; } return s; }
+    let b = x + 1, c = 1e300, d = 1 / b, h = d;
+    for (let i = 1; i < 200; i++) { const an = -i * i; b += 2; d = 1 / (an * d + b); c = b + an / c; const del = c * d; h *= del; if (Math.abs(del - 1) < 1e-12) break; }
+    return h * Math.exp(-x);
+  }
+  const ergRay = g => Math.exp(1 / g) * E1(1 / g) / Math.LN2;
+  function capacityDemo(root) {
+    const W = 760, H = 430;
+    const st = { snr: 10, leps: -2, pn0: 80 };
+    const s0 = sl("SNR", -10, 30, 0.5, st.snr, v => v + " dB", v => { st.snr = v; upd(); });
+    const s1 = sl("Outage probability", -3, -0.5, 0.1, st.leps, v => (100 * Math.pow(10, v)).toPrecision(2) + " %", v => { st.leps = v; upd(); });
+    const s2 = sl("Received power / noise density P/N0", 60, 100, 1, st.pn0, v => v + " dB-Hz", v => { st.pn0 = v; upd(); });
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row],
+      "Left: the most bits per second per hertz any scheme can carry reliably. Black: a non-fading (AWGN) channel. Blue: Rayleigh fading with coding across many fades (ergodic). Red: Rayleigh fading when one codeword sees one fade and may fail with the chosen probability (outage). Dots: uncoded QAM at a bit error rate of 10⁻⁶. Right: capacity against bandwidth for a fixed received power: more bandwidth helps less and less.");
+    const R0 = { x: 60, y: 30, w: 330, h: 320 }, R1 = { x: 476, y: 30, w: 256, h: 320 };
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const eps = Math.pow(10, st.leps), q = -Math.log(1 - eps), xs = []; for (let s = -10; s <= 30.001; s += 0.25) xs.push(s);
+      ctx.fillStyle = T.panel; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
+      axes(ctx, T, R0, -10, 30, 0, 10, "SNR (dB)", "spectral efficiency (bit/s/Hz)", { ny: 5, fy: v => v });
+      const aw = s => Math.log2(1 + Math.pow(10, s / 10));
+      plotLines(ctx, R0, xs, [{ y: xs.map(aw), c: T.fg, w: 2.2 }, { y: xs.map(s => ergRay(Math.pow(10, s / 10))), c: T.E, w: 2 }, { y: xs.map(s => Math.log2(1 + Math.pow(10, s / 10) * q)), c: T.H, w: 2 }], -10, 30, 0, 10);
+      [["bpsk", 1], ["qpsk", 2], ["qam16", 4], ["qam64", 6]].forEach(([m, k]) => {
+        let a = -5, b = 40; for (let i = 0; i < 60; i++) { const mid = (a + b) / 2; berTheory(m, Math.pow(10, mid / 10)) > 1e-6 ? a = mid : b = mid; }
+        const snr = (a + b) / 2 + 10 * Math.log10(k); ctx.fillStyle = T.amber; ctx.beginPath(); ctx.arc(mapX(R0, snr, -10, 30), mapY(R0, k, 0, 10), 4, 0, 7); ctx.fill();
+        label(ctx, T, MODNAME[m], mapX(R0, snr, -10, 30) + 6, mapY(R0, k, 0, 10) + 4, "left", T.amber);
+      });
+      vline(ctx, R0, mapX(R0, st.snr, -10, 30), T.acc, [3, 3], 1.3);
+      legend(ctx, T, R0.x + 10, R0.y + 16, [[T.fg, "AWGN: log₂(1 + SNR)", "line"], [T.E, "Rayleigh, ergodic", "line"], [T.H, "Rayleigh, " + (100 * eps).toPrecision(2) + " % outage", "line"], [T.amber, "uncoded QAM at 10⁻⁶"]]);
+      title(ctx, T, "Capacity against SNR", R0.x, R0.y - 10);
+      // bandwidth
+      const pn = Math.pow(10, st.pn0 / 10), Bmax = 5 * pn / 1, cinf = pn * Math.LOG2E, Bs = [], Cs = [];
+      for (let i = 1; i <= 400; i++) { const B = Bmax * i / 400; Bs.push(B / 1e6); Cs.push(B * Math.log2(1 + pn / B) / 1e6); }
+      const ymax = cinf / 1e6 * 1.15;
+      ctx.fillStyle = T.panel; ctx.fillRect(R1.x, R1.y, R1.w, R1.h);
+      axes(ctx, T, R1, 0, Bmax / 1e6, 0, ymax, "bandwidth B (MHz)", "capacity (Mbit/s)", { nx: 4, ny: 4, ylOff: 44, fx: v => +v.toPrecision(3), fy: v => +v.toPrecision(3) });
+      plotLines(ctx, R1, Bs, [{ y: Cs, c: T.E, w: 2.2 }], 0, Bmax / 1e6, 0, ymax);
+      hline(ctx, R1, mapY(R1, cinf / 1e6, 0, ymax), T.H, [5, 3], 1.3);
+      label(ctx, T, "limit (P/N0)·log₂e", R1.x + R1.w - 4, mapY(R1, cinf / 1e6, 0, ymax) - 5, "right", T.H);
+      const Bk = pn; vline(ctx, R1, mapX(R1, Bk / 1e6, 0, Bmax / 1e6), T.acc, [3, 3], 1.2);
+      label(ctx, T, "SNR = 0 dB here", mapX(R1, Bk / 1e6, 0, Bmax / 1e6) + 4, R1.y + R1.h - 8, "left", T.acc);
+      title(ctx, T, "Capacity against bandwidth, P/N0 = " + st.pn0 + " dB-Hz", R1.x, R1.y - 10);
+      const g = Math.pow(10, st.snr / 10);
+      readout.innerHTML = `At ${st.snr} dB: AWGN <b>${fmt(aw(st.snr), "bit/s/Hz")}</b>, Rayleigh ergodic <b>${fmt(ergRay(g), "bit/s/Hz")}</b>, Rayleigh with ${(100 * eps).toPrecision(2)} % outage <b>${fmt(Math.log2(1 + g * q), "bit/s/Hz")}</b>. ` +
+        `Uncoded QAM sits about 8 to 10 dB to the right of the black curve: that gap is what channel coding recovers. ` +
+        `Right: below SNR = 0 dB the link is power-limited and extra bandwidth adds almost nothing; capacity can never exceed ${fmt(cinf / 1e6, "Mbit/s")}, which is why Eb/N0 can never go below −1.59 dB.`;
+    }
+    onTheme(draw); draw();
+  }
+
+  // ================================================================== C25. MIMO: SVD and water-filling
+  function waterDemo(root) {
+    const W = 760, H = 440;
+    const st = { n: 4, snr: 5, rho: 0.5, seed: 3 };
+    const s0 = sl("Antennas N × N", 2, 8, 1, st.n, v => v + " × " + v, v => { st.n = v; regen(); });
+    const s1 = sl("Total SNR", -10, 30, 0.5, st.snr, v => v + " dB", v => { st.snr = v; draw(); });
+    const s2 = sl("Antenna correlation ρ", 0, 0.95, 0.05, st.rho, v => v.toFixed(2), v => { st.rho = v; regen(); });
+    const b0 = button("New channel", () => { st.seed++; regen(); });
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, b0],
+      "The SVD turns H into independent spatial channels with power gains λᵢ. Left: water-filling. Each channel is a vessel whose floor is its noise-to-gain ratio 1/λᵢ; the transmitter pours the total power in like water, so it settles at one level μ and the weakest channels may stay dry. Right: capacity of this channel against SNR with water-filling and with equal power on every antenna.");
+    const R0 = { x: 56, y: 40, w: 360, h: 290 }, R1 = { x: 500, y: 30, w: 232, h: 200 };
+    let ev = null;
+    function regen() {
+      const n = st.n, rn = rng(st.seed * 613 + n), A = new Float64Array(n * n);
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) A[i * n + j] = Math.pow(st.rho, Math.abs(i - j));
+      const { w, V } = jacobiEig(A, n), S = new Float64Array(n * n);
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { let s = 0; for (let k = 0; k < n; k++) s += V[i * n + k] * Math.sqrt(Math.max(0, w[k])) * V[j * n + k]; S[i * n + j] = s; }
+      const Hr = new Float64Array(n * n), Hi = new Float64Array(n * n), Wr = [], Wi = [];
+      for (let i = 0; i < n * n; i++) { Wr.push(gauss(rn) / Math.SQRT2); Wi.push(gauss(rn) / Math.SQRT2); }
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { let r = 0, m = 0; for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { const c = S[i * n + a] * S[b * n + j]; r += c * Wr[a * n + b]; m += c * Wi[a * n + b]; } Hr[i * n + j] = r; Hi[i * n + j] = m; }
+      const Gr = new Float64Array(n * n), Gi = new Float64Array(n * n);
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { let r = 0, m = 0; for (let k = 0; k < n; k++) { const ar = Hr[k * n + i], ai = -Hi[k * n + i], br = Hr[k * n + j], bi = Hi[k * n + j]; r += ar * br - ai * bi; m += ar * bi + ai * br; } Gr[i * n + j] = r; Gi[i * n + j] = m; }
+      ev = hermEigs(Gr, Gi, n); draw();
+    }
+    function wf(P) {
+      const n = ev.length, inv = ev.map(l => 1 / Math.max(l, 1e-12));
+      for (let m = n; m >= 1; m--) { let s = 0; for (let i = 0; i < m; i++) s += inv[i]; const mu = (P + s) / m; if (mu > inv[m - 1]) return { mu, p: inv.map((v, i) => i < m ? mu - v : 0) }; }
+      return { mu: inv[0] + P, p: inv.map((v, i) => i === 0 ? P : 0) };
+    }
+    const capOf = (P, wfOn) => { if (wfOn) { const r = wf(P); return r.p.reduce((s, p, i) => s + Math.log2(1 + p * ev[i]), 0); } return ev.reduce((s, l) => s + Math.log2(1 + P / ev.length * l), 0); };
+    function draw() {
+      if (!ev) return;
+      const T = theme(), n = ev.length, P = Math.pow(10, st.snr / 10), r = wf(P); frame(ctx, T, W, H);
+      const floors = ev.map(l => 1 / Math.max(l, 1e-12)), top = Math.max(r.mu * 1.25, Math.min(...floors) * 3);
+      ctx.fillStyle = T.panel; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
+      axes(ctx, T, R0, 0, n, 0, top, "spatial channel i (strongest first)", "power level", { nx: n, ny: 4, fx: () => "", fy: v => +v.toPrecision(2) });
+      const bw = R0.w / n;
+      for (let i = 0; i < n; i++) {
+        const x = R0.x + i * bw, fl = Math.min(floors[i], top), yf = mapY(R0, fl, 0, top);
+        ctx.fillStyle = T.dark ? "rgba(230,237,243,.25)" : "rgba(31,41,51,.22)"; ctx.fillRect(x + 4, yf, bw - 8, R0.y + R0.h - yf);
+        if (r.p[i] > 0) { const yw = mapY(R0, r.mu, 0, top); ctx.fillStyle = T.dark ? "rgba(124,180,255,.6)" : "rgba(29,78,216,.45)"; ctx.fillRect(x + 4, yw, bw - 8, yf - yw); }
+        label(ctx, T, "λ" + "₁₂₃₄₅₆₇₈"[i] + " = " + fmt(ev[i]), x + bw / 2, R0.y + R0.h + 14, "center", T.muted);
+        label(ctx, T, r.p[i] > 0 ? fmt(Math.log2(1 + r.p[i] * ev[i]), "b/s/Hz") : "off", x + bw / 2, Math.max(R0.y + 12, mapY(R0, Math.max(r.mu, fl), 0, top) - 5), "center", r.p[i] > 0 ? T.E : T.H, "600 10px Inter, sans-serif");
+      }
+      hline(ctx, R0, mapY(R0, r.mu, 0, top), T.E, [5, 3], 1.4); label(ctx, T, "water level μ", R0.x + R0.w - 4, mapY(R0, r.mu, 0, top) - 4, "right", T.E);
+      title(ctx, T, "Water-filling: floors 1/λᵢ, water = power", R0.x, R0.y - 12);
+      const xs = [], cw = [], ce = []; for (let s = -10; s <= 30; s += 0.5) { xs.push(s); cw.push(capOf(Math.pow(10, s / 10), true)); ce.push(capOf(Math.pow(10, s / 10), false)); }
+      const ym = Math.ceil(cw[cw.length - 1] / 5) * 5;
+      ctx.fillStyle = T.panel; ctx.fillRect(R1.x, R1.y, R1.w, R1.h);
+      axes(ctx, T, R1, -10, 30, 0, ym, "SNR (dB)", "bit/s/Hz", { ny: 4, fy: v => v, ylOff: 30 });
+      plotLines(ctx, R1, xs, [{ y: ce, c: T.H, w: 1.8, dash: [5, 3] }, { y: cw, c: T.E, w: 2.2 }], -10, 30, 0, ym);
+      const cW = capOf(P, true), cE = capOf(P, false);
+      ctx.fillStyle = T.E; ctx.beginPath(); ctx.arc(mapX(R1, st.snr, -10, 30), mapY(R1, cW, 0, ym), 4.5, 0, 7); ctx.fill();
+      legend(ctx, T, R1.x + 8, R1.y + 16, [[T.E, "water-filling", "line"], [T.H, "equal power", "line"]]);
+      title(ctx, T, "Capacity of this channel", R1.x, R1.y - 10);
+      const active = r.p.filter(p => p > 0).length;
+      let ly = R1.y + R1.h + 62; const lx = R1.x - 10;
+      [["streams switched on: " + active + " of " + n, T.fg], ["water-filling: " + fmt(cW, "bit/s/Hz"), T.E], ["equal power: " + fmt(cE, "bit/s/Hz"), T.H], ["gain: " + fmt(cW - cE, "bit/s/Hz") + " (" + (cE > 0 ? (100 * (cW / cE - 1)).toFixed(0) : "–") + " %)", T.muted]].forEach(([t, c]) => { label(ctx, T, t, lx, ly, "left", c, "11.5px Inter, sans-serif"); ly += 18; });
+      readout.innerHTML = `With channel knowledge at the transmitter, the SVD H = UΣVᴴ lets it send ${n} independent streams. At ${st.snr} dB water-filling uses <b>${active}</b> of them and reaches <b>${fmt(cW, "bit/s/Hz")}</b>, against ${fmt(cE, "bit/s/Hz")} with equal power. ` +
+        `At low SNR it pours everything into the strongest eigen-channel (beamforming); at high SNR the water is deep, every stream gets almost the same power, and the gain vanishes. Raise ρ to see the weak eigen-channels sink.`;
+    }
+    onTheme(draw); regen();
+  }
+
+  // ================================================================== C26. multiple access: OFDMA scheduling and NOMA
+  function maDemo(root) {
+    const W = 760, H = 460, NU = 3, NRB = 24, NT = 60, SHOW = 14, LP = 8;
+    const st = { sch: "best", gap: 12, a: 0.2, snr: 15, t: 0, run: true };
+    const s0 = selectCtrl("OFDMA scheduler", [["best", "best channel per block"], ["rr", "fixed blocks (every third)"]], v => { st.sch = v; draw(); });
+    const s1 = sl("NOMA: far user weaker by", 0, 30, 1, st.gap, v => v + " dB", v => { st.gap = v; draw(); });
+    const s2 = sl("NOMA: power share of near user α", 0.01, 0.5, 0.01, st.a, v => v.toFixed(2), v => { st.a = v; draw(); });
+    const s3 = sl("SNR of near user", 0, 30, 1, st.snr, v => v + " dB", v => { st.snr = v; draw(); });
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, s3.row],
+      "Left: OFDMA. Three users share a grid of resource blocks in frequency (up) and time (across). Each user's channel fades differently, and the brightness of a block shows how good the assigned user's channel is on it. Giving each block to the user with the best channel there (multi-user diversity) beats a fixed split. Right: NOMA. Two users share the same block; the far user decodes treating the near user as noise, the near user first removes the far user's signal (successive interference cancellation). The curve is every rate pair NOMA can reach; the straight line is time sharing (OMA).");
+    const R0 = { x: 56, y: 40, w: 380, h: 300 }, R1 = { x: 520, y: 40, w: 210, h: 210 };
+    const rn = rng(77), paths = [];
+    for (let u = 0; u < NU; u++) { const p = []; for (let l = 0; l < LP; l++) p.push({ tau: -Math.log(1 - rn()) * 0.15, nu: (rn() - 0.5) * 0.06, a: gauss(rn), b: gauss(rn) }); paths.push(p); }
+    function gain(u, t, k) { let r = 0, i = 0; for (const p of paths[u]) { const ph = 2 * Math.PI * (p.nu * t - k * p.tau); r += p.a * Math.cos(ph) - p.b * Math.sin(ph); i += p.a * Math.sin(ph) + p.b * Math.cos(ph); } return (r * r + i * i) / (2 * LP); }
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const cols = [[29, 78, 216], [194, 24, 91], [15, 157, 148]], colsD = [[124, 180, 255], [255, 123, 138], [61, 214, 198]], snr = Math.pow(10, st.snr / 10);
+      const t0 = Math.floor(st.t), cw = R0.w / SHOW, ch = R0.h / NRB; let rb = 0, rr = 0, bestUsr = [0, 0, 0];
+      for (let tt = 0; tt < NT; tt++) for (let k = 0; k < NRB; k++) {
+        const g = [0, 1, 2].map(u => gain(u, t0 + tt, k)), ub = g.indexOf(Math.max(...g)), uf = k % 3;
+        rb += Math.log2(1 + snr * g[ub]); rr += Math.log2(1 + snr * g[uf]); if (tt < SHOW) bestUsr[ub]++;
+        if (tt < SHOW) {
+          const u = st.sch === "best" ? ub : uf, q = Math.min(1, Math.max(0.12, (10 * Math.log10(g[u] + 1e-9) + 15) / 22)), c = (T.dark ? colsD : cols)[u];
+          ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${q.toFixed(2)})`; ctx.fillRect(R0.x + tt * cw + 0.5, R0.y + (NRB - 1 - k) * ch + 0.5, cw - 1, ch - 1);
+        }
+      }
+      ctx.strokeStyle = T.border; ctx.strokeRect(R0.x, R0.y, R0.w, R0.h);
+      label(ctx, T, "time (slots) →", R0.x + R0.w / 2, R0.y + R0.h + 16, "center", T.fg, "11px Inter, sans-serif");
+      ctx.save(); ctx.translate(R0.x - 14, R0.y + R0.h / 2); ctx.rotate(-Math.PI / 2); label(ctx, T, "frequency (resource blocks) →", 0, 0, "center", T.fg, "11px Inter, sans-serif"); ctx.restore();
+      legend(ctx, T, R0.x, R0.y + R0.h + 34, [[`rgb(${(T.dark ? colsD : cols)[0].join(",")})`, "user 1"]]); legend(ctx, T, R0.x + 80, R0.y + R0.h + 34, [[`rgb(${(T.dark ? colsD : cols)[1].join(",")})`, "user 2"]]); legend(ctx, T, R0.x + 160, R0.y + R0.h + 34, [[`rgb(${(T.dark ? colsD : cols)[2].join(",")})`, "user 3 (brighter = better channel)"]]);
+      title(ctx, T, "OFDMA grid, " + (st.sch === "best" ? "best-channel scheduling" : "fixed allocation"), R0.x, R0.y - 12);
+      // NOMA rate region
+      const g1 = 1, g2 = Math.pow(10, -st.gap / 10), P = snr, curve = [];
+      for (let a = 0; a <= 1.0001; a += 0.005) curve.push([Math.log2(1 + a * P * g1), Math.log2(1 + (1 - a) * P * g2 / (a * P * g2 + 1))]);
+      const r1m = Math.log2(1 + P * g1), r2m = Math.log2(1 + P * g2), xm = Math.ceil(r1m + 0.5), ymx = Math.max(1, Math.ceil(r2m * 1.3 * 2) / 2);
+      ctx.fillStyle = T.panel; ctx.fillRect(R1.x, R1.y, R1.w, R1.h);
+      axes(ctx, T, R1, 0, xm, 0, ymx, "near user rate (bit/s/Hz)", "far user rate", { nx: 4, ny: 4, fy: v => +v.toFixed(1), ylOff: 30 });
+      plotLines(ctx, R1, curve.map(c => c[0]), [{ y: curve.map(c => c[1]), c: T.E, w: 2.2 }], 0, xm, 0, ymx);
+      plotLines(ctx, R1, [0, r1m], [{ y: [r2m, 0], c: T.H, w: 1.8, dash: [5, 3] }], 0, xm, 0, ymx);
+      const n1 = Math.log2(1 + st.a * P * g1), n2 = Math.log2(1 + (1 - st.a) * P * g2 / (st.a * P * g2 + 1)), om = n1 / r1m, o2 = (1 - om) * r2m;
+      ctx.fillStyle = T.E; ctx.beginPath(); ctx.arc(mapX(R1, n1, 0, xm), mapY(R1, n2, 0, ymx), 5, 0, 7); ctx.fill();
+      ctx.fillStyle = T.H; ctx.beginPath(); ctx.arc(mapX(R1, n1, 0, xm), mapY(R1, o2, 0, ymx), 4, 0, 7); ctx.fill();
+      legend(ctx, T, R1.x + R1.w - 100, R1.y + 16, [[T.E, "NOMA (SIC)", "line"], [T.H, "OMA, time sharing", "line"]]);
+      title(ctx, T, "Two users, one resource: rate region", R1.x, R1.y - 10);
+      const gainPct = 100 * (rb / rr - 1);
+      readout.innerHTML = `OFDMA over ${NT} slots × ${NRB} blocks: best-channel scheduling carries <b>${fmt(rb / (NT * NRB), "bit/s/Hz")}</b> per block on average, fixed allocation <b>${fmt(rr / (NT * NRB), "bit/s/Hz")}</b>: a <b>${gainPct.toFixed(0)} %</b> multi-user diversity gain (at the price of fairness and of channel feedback). ` +
+        `NOMA with α = ${st.a.toFixed(2)}: near user <b>${fmt(n1, "bit/s/Hz")}</b> and far user <b>${fmt(n2, "bit/s/Hz")}</b>; time sharing giving the near user the same rate leaves the far user only <b>${fmt(o2, "bit/s/Hz")}</b>. ` +
+        `The gap grows with the difference between the users (now ${st.gap} dB) and closes when they are equally strong.`;
+    }
+    runLoop(root, dt => { if (st.run) { const o = Math.floor(st.t); st.t += dt * 1.5; if (Math.floor(st.t) !== o) draw(); } });
+    onTheme(draw); draw();
+  }
+
   // ------------------------------------------------------------------ bootstrap
   const DEMOS = {
     "c-chain": chainDemo, "c-coding": codingDemo, "c-mapping": mappingDemo, "c-pulse": pulseDemo, "c-iq": iqDemo2, "c-noise": noiseDemo,
     "c-detect": detectDemo, "c-sync": syncDemo, "c-chest": chestDemo,
-    "c-pathloss": pathlossDemo, "c-fading": fadingDemo, "c-delay": delayDemo, "c-doppler": dopplerDemo, "c-tdl": svDemo, "c-mimoch": mimoChDemo, "c-regimes": regimesDemo
+    "c-pathloss": pathlossDemo, "c-fading": fadingDemo, "c-delay": delayDemo, "c-doppler": dopplerDemo, "c-tdl": svDemo, "c-mimoch": mimoChDemo, "c-regimes": regimesDemo,
+    "c-isi": isiDemo, "c-ofdm2": ofdmDemo, "c-ici": iciDemo, "c-div": diversityDemo, "c-cap": capacityDemo, "c-wf": waterDemo, "c-ma": maDemo
   };
   function init() {
     document.querySelectorAll(".nf-demo:not([data-ready])").forEach(root => {

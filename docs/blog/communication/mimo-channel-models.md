@@ -106,4 +106,4 @@ the line-of-sight model assumes perfectly parallel, aligned arrays.
 
 ---
 
-:octicons-arrow-left-24: [Clustered and Tapped-Delay-Line Models](clustered-tdl-models.md)
+:octicons-arrow-left-24: [Clustered and Tapped-Delay-Line Models](clustered-tdl-models.md) &nbsp;·&nbsp; [Inter-Symbol Interference](isi.md) :octicons-arrow-right-24:

@@ -51,7 +51,7 @@ pays back this dilution.
 
 Modern codes decide with **soft** information (how far each sample is from the decision boundary), use long blocks and
 iterative decoding, and work within about 1 dB of the Shannon limit. For rate 1/2 with binary symbols that limit is
-$E_b/N_0 \approx 0.19$ dB; see [Capacity](index.md) later in this category.
+$E_b/N_0 \approx 0.19$ dB; see [Capacity](channel-capacity.md) later in this category.
 
 ??? note "The maths: generator, parity check and BER"
     With systematic codewords $\mathbf c = [d_1\,d_2\,d_3\,d_4\,p_1\,p_2\,p_3]$,

@@ -63,7 +63,7 @@ Compare the signal bandwidth $B$ with $B_c$, or equivalently the symbol length $
 
 Wideband systems are almost always frequency-selective: 100 MHz at στ = 300 ns gives B/Bc = 150. The two standard remedies are
 an **equalizer** (see [Channel Estimation and Equalization](channel-estimation-equalization.md)) or **OFDM**, which splits the
-band into many narrow subcarriers, each flat ([ISI and OFDM](index.md), Part 3).
+band into many narrow subcarriers, each flat ([OFDM](ofdm.md), Part 3).
 
 ??? note "The maths: PDP, delay spread and frequency correlation"
     A tapped-delay-line channel and its frequency response:

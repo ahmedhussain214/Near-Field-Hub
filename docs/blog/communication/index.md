@@ -29,9 +29,20 @@ arrays. Each post has an interactive demo; the maths sits in collapsible boxes.
 | 6 | [Clustered and Tapped-Delay-Line Models](clustered-tdl-models.md) | <span class="nf-status ready">published</span> |
 | 7 | [MIMO Channel Models](mimo-channel-models.md) | <span class="nf-status ready">published</span> |
 
+**Part 3: Core concepts**
+
+| # | Post | Status |
+|---|---|---|
+| 1 | [Inter-Symbol Interference](isi.md) | <span class="nf-status ready">published</span> |
+| 2 | [OFDM: Many Slow Carriers Instead of One Fast One](ofdm.md) | <span class="nf-status ready">published</span> |
+| 3 | [Inter-Carrier Interference](ici.md) | <span class="nf-status ready">published</span> |
+| 4 | [Diversity: Beating Fades with Independent Copies](diversity.md) | <span class="nf-status ready">published</span> |
+| 5 | [Channel Capacity: AWGN, Fading and Bandwidth](channel-capacity.md) | <span class="nf-status ready">published</span> |
+| 6 | [MIMO: The SVD and Water-Filling](mimo-svd-waterfilling.md) | <span class="nf-status ready">published</span> |
+| 7 | [Multiple Access: OFDMA, SDMA and NOMA](multiple-access.md) | <span class="nf-status ready">published</span> |
+
 **Coming next**
 
-- **Part 3: Core concepts.** ISI, OFDM, ICI, diversity, capacity, MIMO and the SVD, multiple access.
 - **Part 4: Massive MIMO.** TDD and reciprocity, how bits reach every antenna in multi-user MIMO, channel hardening, favorable propagation, precoders and combiners, pilot contamination, spectral efficiency.
 - **Part 5: Near-field models and boundaries.** Plane, uniform spherical and non-uniform spherical waves; λ/2π, the Fresnel distance, 1.2D, 2D, the Rayleigh distance and the EBRD.
 - **Part 6: Near-field communication.** Range multiplexing, degrees of freedom, polar codebooks, channel estimation, beam training, sparse arrays, sidelobes, jammer nulling and wideband hybrid arrays.

@@ -46,7 +46,7 @@ Things to try:
 | Fine CFO and phase | pilots or decision-directed loops | 5G phase-tracking reference signals |
 | Clock tracking | timing error detector (Gardner, Mueller–Müller) | single-carrier modems |
 
-In [OFDM](index.md) (Part 3), a residual CFO also breaks the orthogonality of the subcarriers and causes inter-carrier
+In [OFDM](ofdm.md) (Part 3), a residual CFO also breaks the orthogonality of the subcarriers and causes inter-carrier
 interference.
 
 ??? note "The maths: CFO and phase from pilots"

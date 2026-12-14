@@ -143,6 +143,13 @@ nav:
           - "Flat or Selective, Slow or Fast: The Four Fading Regimes": blog/communication/fading-regimes.md
           - "Clustered and Tapped-Delay-Line Models": blog/communication/clustered-tdl-models.md
           - "MIMO Channel Models": blog/communication/mimo-channel-models.md
+          - "Inter-Symbol Interference": blog/communication/isi.md
+          - "OFDM: Many Slow Carriers Instead of One Fast One": blog/communication/ofdm.md
+          - "Inter-Carrier Interference": blog/communication/ici.md
+          - "Diversity: Beating Fades with Independent Copies": blog/communication/diversity.md
+          - "Channel Capacity: AWGN, Fading and Bandwidth": blog/communication/channel-capacity.md
+          - "MIMO: The SVD and Water-Filling": blog/communication/mimo-svd-waterfilling.md
+          - "Multiple Access: OFDMA, SDMA and NOMA": blog/communication/multiple-access.md
           - Regions & Boundaries: blog/communication/regions-and-boundaries.md
           - Degrees of Freedom: blog/communication/degrees-of-freedom.md
           - Near-Field Capacity: blog/communication/capacity.md
