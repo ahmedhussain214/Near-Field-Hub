@@ -57,6 +57,7 @@ extra_javascript:
   - javascripts/nf-animations.js
   - javascripts/nf-em.js
   - javascripts/nf-img.js
+  - javascripts/nf-loc.js
 
 markdown_extensions:
   - abbr
@@ -135,7 +136,23 @@ nav:
           - Sensing Basics: blog/sensing/basics.md
       - Localization:
           - blog/localization/index.md
-          - Localization Applications: blog/localization/applications.md
+          - Localization Basics: blog/localization/localization-basics.md
+          - Time of Arrival (ToA): blog/localization/toa-trilateration.md
+          - TDoA: blog/localization/tdoa-multilateration.md
+          - Angle of Arrival (AoA): blog/localization/aoa-triangulation.md
+          - RSS and Fingerprinting: blog/localization/rss-fingerprinting.md
+          - Phase-Based Ranging: blog/localization/phase-based-ranging.md
+          - Dilution of Precision: blog/localization/dilution-of-precision.md
+          - GNSS and Positioning Systems: blog/localization/gnss-positioning.md
+          - Compressed Sensing: blog/localization/compressed-sensing-localization.md
+          - Comparing Methods: blog/localization/comparing-methods.md
+          - Near-Field Single Anchor: blog/localization/near-field-single-anchor.md
+          - Near-Field Accuracy: blog/localization/near-field-accuracy.md
+          - Near-Field Tracking: blog/localization/near-field-tracking.md
+          - Near-Field Applications: blog/localization/applications.md
+          - Kalman Filtering: blog/localization/kalman-filter.md
+          - Inertial + Radio Fusion: blog/localization/inertial-radio-fusion.md
+          - Particle Filters: blog/localization/particle-filter.md
       - Imaging:
           - blog/imaging/index.md
           - Radar Imaging Basics: blog/imaging/radar-imaging-basics.md

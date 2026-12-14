@@ -40,7 +40,7 @@ one another, but each post states what it assumes, so you can also jump straight
 
     ---
 
-    Positioning from wavefront curvature, with an applications focus.
+    ToA, TDoA, AoA, RSS, phase ranging, GNSS and compressed sensing; single-anchor near-field localization; Kalman and particle filters.
 
 -   :material-image-filter-hdr:{ .lg .middle } **[Imaging](imaging/index.md)**
 
@@ -82,7 +82,23 @@ one another, but each post states what it assumes, so you can also jump straight
 | [Visibility Regions](communication/visibility-regions.md) | Communication | <span class="nf-status">outline</span> |
 | [Wideband Near Field](communication/wideband.md) | Communication | <span class="nf-status">outline</span> |
 | [Sensing Basics](sensing/basics.md) | Sensing | <span class="nf-status">outline</span> |
-| [Localization Applications](localization/applications.md) | Localization | <span class="nf-status">outline</span> |
+| [Localization Basics: Measurements, Geometry and Resolution](localization/localization-basics.md) | Localization | <span class="nf-status ready">published</span> |
+| [Time of Arrival and Trilateration](localization/toa-trilateration.md) | Localization | <span class="nf-status ready">published</span> |
+| [TDoA and Multilateration](localization/tdoa-multilateration.md) | Localization | <span class="nf-status ready">published</span> |
+| [Angle of Arrival and Triangulation](localization/aoa-triangulation.md) | Localization | <span class="nf-status ready">published</span> |
+| [Received Signal Strength and Fingerprinting](localization/rss-fingerprinting.md) | Localization | <span class="nf-status ready">published</span> |
+| [Phase-Based Ranging](localization/phase-based-ranging.md) | Localization | <span class="nf-status ready">published</span> |
+| [Geometry and Dilution of Precision](localization/dilution-of-precision.md) | Localization | <span class="nf-status ready">published</span> |
+| [GNSS and Positioning Systems](localization/gnss-positioning.md) | Localization | <span class="nf-status ready">published</span> |
+| [Compressed Sensing for Localization](localization/compressed-sensing-localization.md) | Localization | <span class="nf-status ready">published</span> |
+| [Comparing Localization Methods](localization/comparing-methods.md) | Localization | <span class="nf-status ready">published</span> |
+| [Single-Anchor Localization in the Near Field](localization/near-field-single-anchor.md) | Localization | <span class="nf-status ready">published</span> |
+| [Near-Field Localization Accuracy](localization/near-field-accuracy.md) | Localization | <span class="nf-status ready">published</span> |
+| [Tracking a User with One Near-Field Array](localization/near-field-tracking.md) | Localization | <span class="nf-status ready">published</span> |
+| [Near-Field Localization Applications](localization/applications.md) | Localization | <span class="nf-status ready">published</span> |
+| [Kalman Filtering for Tracking](localization/kalman-filter.md) | Localization | <span class="nf-status ready">published</span> |
+| [Fusing Inertial Sensors with Radio Positioning](localization/inertial-radio-fusion.md) | Localization | <span class="nf-status ready">published</span> |
+| [Particle Filters for Localization](localization/particle-filter.md) | Localization | <span class="nf-status ready">published</span> |
 | [Radar Imaging Basics](imaging/radar-imaging-basics.md) | Imaging | <span class="nf-status ready">published</span> |
 | [The Radar Data Cube](imaging/radar-data-cube.md) | Imaging | <span class="nf-status ready">published</span> |
 | [Synthetic Aperture Radar (SAR)](imaging/sar.md) | Imaging | <span class="nf-status ready">published</span> |
