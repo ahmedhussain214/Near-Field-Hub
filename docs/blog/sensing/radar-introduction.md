@@ -49,7 +49,8 @@ out of that background: long pulses that are then **compressed**, many pulses **
    [IQ receiver](iq-demodulation.md), [pulse compression](pulse-compression.md), [Doppler processing](doppler-processing.md),
    [clutter and MTI](clutter-and-mti.md), [CFAR detection](cfar-detection.md), [angle estimation](angle-estimation.md).
 3. Two widely used systems: [FMCW radar](fmcw-radar.md) and [STAP](stap.md) for airborne radar.
-4. What changes with a **large aperture** ([near-field radar](near-field-radar.md)), and applications: drones, vital signs and in-cabin sensing.
+4. Waveforms and MIMO: the [ambiguity function](ambiguity-function.md), [phase codes](phase-coded-waveforms.md), [OFDM radar](ofdm-radar.md), the [MIMO virtual array](mimo-radar.md) and [how MIMO transmitters are separated](mimo-waveform-separation.md).
+5. What changes with a **large aperture** ([near-field radar](near-field-radar.md)), and applications: drones, vital signs and in-cabin sensing.
 
 ??? note "The maths: delay and Doppler of a moving point target"
     A target at range $R(t) = R_0 - v t$ (approaching at radial speed $v$) returns the transmitted signal $s(t)$ as

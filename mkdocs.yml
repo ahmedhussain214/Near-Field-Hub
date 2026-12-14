@@ -146,7 +146,13 @@ nav:
           - "Angle Estimation with Arrays": blog/sensing/angle-estimation.md
           - "FMCW Radar": blog/sensing/fmcw-radar.md
           - "Space–Time Adaptive Processing (STAP)": blog/sensing/stap.md
+          - "The Ambiguity Function": blog/sensing/ambiguity-function.md
+          - "Phase-Coded Waveforms": blog/sensing/phase-coded-waveforms.md
+          - "OFDM Radar": blog/sensing/ofdm-radar.md
+          - "MIMO Radar and the Virtual Array": blog/sensing/mimo-radar.md
+          - "Separating the Transmitters: TDM, DDM and CDM": blog/sensing/mimo-waveform-separation.md
           - "Near-Field Radar: Range from Wavefront Curvature": blog/sensing/near-field-radar.md
+          - "Near-Field MIMO Radar": blog/sensing/near-field-mimo-radar.md
           - "Doppler Across the Aperture": blog/sensing/doppler-across-aperture.md
           - "Estimating Transverse Velocity": blog/sensing/transverse-velocity.md
           - "Drone Detection and Parameter Estimation": blog/sensing/drone-sensing.md

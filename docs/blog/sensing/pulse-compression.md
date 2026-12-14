@@ -52,6 +52,8 @@ Things to try:
 | Phase codes (Barker, polyphase) | $c/2B$ | low sidelobes; sensitive to Doppler |
 | Stepped frequency | $c/2B_\text{total}$ | wide bandwidth from narrowband pulses |
 
+The [ambiguity function](ambiguity-function.md) compares these waveforms when the echo also has a Doppler shift, and [Phase-Coded Waveforms](phase-coded-waveforms.md) looks at codes in detail.
+
 FMCW radars use the same chirp, but continuously and with a much simpler receiver: see [FMCW Radar](fmcw-radar.md).
 
 ??? note "The maths: matched filter and SNR gain"

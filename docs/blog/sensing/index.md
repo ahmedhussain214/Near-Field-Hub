@@ -1,7 +1,7 @@
 # Sensing
 
-Radar from first principles, then what changes when the aperture is large and targets are in its near field, and three
-applications. Each post has an interactive demo, and the radar posts follow the signal through the radar chain in order.
+Radar from first principles, waveforms and MIMO, then what changes when the aperture is large and targets are in its near field,
+and three applications. Each post has an interactive demo, and the radar posts follow the signal through the radar chain in order.
 
 **Part 1: Radar fundamentals**
 
@@ -20,20 +20,31 @@ applications. Each post has an interactive demo, and the radar posts follow the 
 | 11 | [FMCW Radar](fmcw-radar.md) | <span class="nf-status ready">published</span> |
 | 12 | [Space–Time Adaptive Processing (STAP)](stap.md) | <span class="nf-status ready">published</span> |
 
-**Part 2: Near-field radar**
+**Part 2: Waveforms and MIMO radar**
 
 | # | Post | Status |
 |---|---|---|
-| 13 | [Near-Field Radar: Range from Wavefront Curvature](near-field-radar.md) | <span class="nf-status ready">published</span> |
-| 14 | [Doppler Across the Aperture](doppler-across-aperture.md) | <span class="nf-status ready">published</span> |
-| 15 | [Estimating Transverse Velocity](transverse-velocity.md) | <span class="nf-status ready">published</span> |
+| 13 | [The Ambiguity Function](ambiguity-function.md) | <span class="nf-status ready">published</span> |
+| 14 | [Phase-Coded Waveforms](phase-coded-waveforms.md) | <span class="nf-status ready">published</span> |
+| 15 | [OFDM Radar](ofdm-radar.md) | <span class="nf-status ready">published</span> |
+| 16 | [MIMO Radar and the Virtual Array](mimo-radar.md) | <span class="nf-status ready">published</span> |
+| 17 | [Separating the Transmitters: TDM, DDM and CDM](mimo-waveform-separation.md) | <span class="nf-status ready">published</span> |
 
-**Part 3: Applications**
+**Part 3: Near-field radar**
 
 | # | Post | Status |
 |---|---|---|
-| 16 | [Drone Detection and Parameter Estimation](drone-sensing.md) | <span class="nf-status ready">published</span> |
-| 17 | [Vital-Sign Monitoring with Radar](vital-signs.md) | <span class="nf-status ready">published</span> |
-| 18 | [In-Cabin Sensing](in-cabin-sensing.md) | <span class="nf-status ready">published</span> |
+| 18 | [Near-Field Radar: Range from Wavefront Curvature](near-field-radar.md) | <span class="nf-status ready">published</span> |
+| 19 | [Near-Field MIMO Radar](near-field-mimo-radar.md) | <span class="nf-status ready">published</span> |
+| 20 | [Doppler Across the Aperture](doppler-across-aperture.md) | <span class="nf-status ready">published</span> |
+| 21 | [Estimating Transverse Velocity](transverse-velocity.md) | <span class="nf-status ready">published</span> |
+
+**Part 4: Applications**
+
+| # | Post | Status |
+|---|---|---|
+| 22 | [Drone Detection and Parameter Estimation](drone-sensing.md) | <span class="nf-status ready">published</span> |
+| 23 | [Vital-Sign Monitoring with Radar](vital-signs.md) | <span class="nf-status ready">published</span> |
+| 24 | [In-Cabin Sensing](in-cabin-sensing.md) | <span class="nf-status ready">published</span> |
 
 [:octicons-arrow-left-24: All categories](../index.md)

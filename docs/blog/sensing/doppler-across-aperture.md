@@ -62,4 +62,4 @@ same effect to form images from Doppler alone.
 
 ---
 
-:octicons-arrow-left-24: [Near-Field Radar: Range from Wavefront Curvature](near-field-radar.md) &nbsp;·&nbsp; [Estimating Transverse Velocity](transverse-velocity.md) :octicons-arrow-right-24:
+:octicons-arrow-left-24: [Near-Field MIMO Radar](near-field-mimo-radar.md) &nbsp;·&nbsp; [Estimating Transverse Velocity](transverse-velocity.md) :octicons-arrow-right-24:

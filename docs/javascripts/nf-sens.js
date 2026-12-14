@@ -4,6 +4,7 @@
  *   radar-intro, radar-chain, radar-eq, prf, iq, pulse-comp, rd-map, mti, cfar, doa, fmcw, stap   (radar basics)
  *   nf-radar, nf-doppler, nf-vel                                                              (near-field radar)
  *   drone, vitals, cabin                                                                      (applications)
+ *   ambiguity, phase-codes, ofdm, mimo-virtual, mimo-sep, nf-mimo                             (waveforms and MIMO)
  *
  * Self-contained: shares only the CSS classes of nf-animations.js.
  */
@@ -1427,11 +1428,522 @@
     onTheme(draw); draw();
   }
 
+  // ================================================================== W1. the ambiguity function
+  const BARKER = { 2: [1, -1], 3: [1, 1, -1], 4: [1, 1, -1, 1], 5: [1, 1, 1, -1, 1], 7: [1, 1, 1, -1, -1, 1, -1],
+    11: [1, 1, 1, -1, -1, -1, 1, -1, -1, 1, -1], 13: [1, 1, 1, 1, 1, -1, -1, 1, 1, -1, 1, -1, 1] };
+  // chip phases (radians) of a few codes
+  function codePhases(name, N) {
+    const ph = [];
+    if (name === "barker") BARKER[N].forEach(c => ph.push(c > 0 ? 0 : Math.PI));
+    else if (name === "frank") { const M = Math.round(Math.sqrt(N)); for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) ph.push(2 * Math.PI * i * j / M); }
+    else if (name === "p4") for (let i = 0; i < N; i++) ph.push(Math.PI * i * i / N - Math.PI * i);
+    else if (name === "random") { const r = rng(1234 + N); for (let i = 0; i < N; i++) ph.push(r() < 0.5 ? 0 : Math.PI); }
+    return ph;
+  }
+  // one pulse of duration T sampled with about 128 samples; returns {re, im}
+  function ambWave(kind, BT) {
+    let re = [], im = [];
+    const push = p => { re.push(Math.cos(p)); im.push(Math.sin(p)); };
+    if (kind === "rect") for (let n = 0; n < 100; n++) push(0);
+    else if (kind === "lfm") { const N = 128; for (let n = 0; n < N; n++) { const t = (n + 0.5) / N - 0.5; push(Math.PI * BT * t * t); } }
+    else if (kind === "costas") { const c = [0, 1, 5, 3, 6, 2, 4], L = 18; c.forEach(f => { for (let n = 0; n < L; n++) push(2 * Math.PI * f * n / L); }); }
+    else {
+      const [nm, N] = { barker13: ["barker", 13], frank16: ["frank", 16], random64: ["random", 64] }[kind];
+      const ph = codePhases(nm, N), spc = Math.floor(128 / N); ph.forEach(p => { for (let k = 0; k < spc; k++) push(p); });
+    }
+    return { re: Float64Array.from(re), im: Float64Array.from(im) };
+  }
+  // chi(k, nu) for delays k (samples) and Doppler nu (cycles over the pulse), normalised to chi(0,0) = 1
+  function ambiguity(u, ks, nus) {
+    const N = u.re.length, E = u.re.reduce((s, v, i) => s + v * v + u.im[i] * u.im[i], 0), out = new Float64Array(ks.length * nus.length);
+    const cr = new Float64Array(N), ci = new Float64Array(N);
+    nus.forEach((nu, j) => {
+      for (let n = 0; n < N; n++) { cr[n] = Math.cos(2 * Math.PI * nu * n / N); ci[n] = Math.sin(2 * Math.PI * nu * n / N); }
+      ks.forEach((k, i) => {
+        let sr = 0, si = 0;
+        for (let n = Math.max(0, k); n < Math.min(N, N + k); n++) {
+          const ar = u.re[n], ai = u.im[n], br = u.re[n - k], bi = -u.im[n - k];          // u[n] u*[n-k]
+          const pr = ar * br - ai * bi, pi = ar * bi + ai * br;
+          sr += pr * cr[n] - pi * ci[n]; si += pr * ci[n] + pi * cr[n];
+        }
+        out[j * ks.length + i] = Math.hypot(sr, si) / E;
+      });
+    });
+    return out;
+  }
+  function ambDemo(root) {
+    const W = 760, H = 410;
+    const st = { kind: "lfm", BT: 20, span: 12, nu0: 3 };
+    const s0 = selectCtrl("Waveform", [["lfm", "linear FM chirp"], ["rect", "plain rectangular pulse"], ["barker13", "Barker 13 (binary phase code)"],
+      ["frank16", "Frank 16 (polyphase code)"], ["random64", "random binary code, 64 chips"], ["costas", "Costas 7 (frequency hops)"]], v => { st.kind = v; upd(); });
+    s0.sel.value = st.kind;
+    const s1 = sl("Chirp time–bandwidth BT", 2, 50, 1, st.BT, v => String(v), v => { st.BT = v; upd(); });
+    const s2 = sl("Doppler span shown", 2, 40, 1, st.span, v => "± " + v + " / T", v => { st.span = v; st.nu0 = Math.min(st.nu0, v); upd(); });
+    const s3 = sl("Target Doppler (cut)", 0, 40, 0.25, st.nu0, v => fmt(v) + " / T", v => { st.nu0 = v; upd(); });
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, s3.row],
+      "Left: the ambiguity function |χ(τ, ν)|, the matched-filter output for an echo with delay offset τ and Doppler offset ν (pulse length T). Right: cuts along delay at zero Doppler (blue) and at the target Doppler (green), and along Doppler at zero delay.");
+    const PH = { x: 62, y: 28, w: 300, h: 300 }, PC = { x: 440, y: 28, w: 300, h: 135 }, PD = { x: 440, y: 222, w: 300, h: 106 };
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const u = ambWave(st.kind, st.BT), N = u.re.length, nu0 = Math.min(st.nu0, st.span);
+      const ks = []; for (let k = -(N - 1); k <= N - 1; k++) ks.push(k);
+      const NY = 121, nus = []; for (let j = 0; j < NY; j++) nus.push(st.span - 2 * st.span * j / (NY - 1));   // top row = +span
+      const A = ambiguity(u, ks, nus);
+      heat(ctx, A, ks.length, NY, PH, -40, 1);
+      axes(ctx, T, PH, -1, 1, -st.span, st.span, "delay offset τ / T", "Doppler offset ν·T", { ylOff: 34 });
+      title(ctx, T, "|χ(τ, ν)| (dB)", PH.x, PH.y - 8); colorbar(ctx, T, PH.x + PH.w - 110, PH.y - 16, 110, -40);
+      hline(ctx, PH, mapY(PH, nu0, -st.span, st.span), "#fff", [4, 3], 1);
+      // cuts
+      const c0 = ambiguity(u, ks, [0]), c1 = ambiguity(u, ks, [nu0]), xs = ks.map(k => k / N);
+      const ND = 241, nd = [], ndx = []; for (let j = 0; j < ND; j++) { const v = -st.span + 2 * st.span * j / (ND - 1); ndx.push(v); nd.push(v); }
+      const cd = ambiguity(u, [0], nd);
+      ctx.fillStyle = T.panel; ctx.fillRect(PC.x, PC.y, PC.w, PC.h);
+      axes(ctx, T, PC, -1, 1, -40, 0, "delay offset τ / T", "dB", { ny: 4, ylOff: 30 });
+      plotLines(ctx, PC, xs, [{ y: Array.from(c0, v => 20 * Math.log10(v + 1e-9)), c: T.E, w: 1.6 }, { y: Array.from(c1, v => 20 * Math.log10(v + 1e-9)), c: T.acc, w: 1.6 }], -1, 1, -40, 0);
+      title(ctx, T, "Range response at ν = 0 and at the target Doppler", PC.x, PC.y - 8);
+      legend(ctx, T, PC.x + PC.w - 96, PC.y + 14, [[T.E, "ν = 0", "line"], [T.acc, "ν = " + fmt(nu0) + "/T", "line"]]);
+      ctx.fillStyle = T.panel; ctx.fillRect(PD.x, PD.y, PD.w, PD.h);
+      axes(ctx, T, PD, -st.span, st.span, -40, 0, "Doppler offset ν·T", "dB", { ny: 4, ylOff: 30 });
+      plotLines(ctx, PD, ndx, [{ y: Array.from(cd, v => 20 * Math.log10(v + 1e-9)), c: T.violet, w: 1.6 }], -st.span, st.span, -40, 0);
+      title(ctx, T, "Doppler response at τ = 0", PD.x, PD.y - 8);
+      // numbers
+      let im0 = 0; for (let i = 0; i < c0.length; i++) if (c0[i] > c0[im0]) im0 = i;
+      let a = im0; while (a > 0 && c0[a - 1] < c0[a]) a--; let b = im0; while (b < c0.length - 1 && c0[b + 1] < c0[b]) b++;
+      let psl = 0; for (let i = 0; i < c0.length; i++) if (i < a || i > b) psl = Math.max(psl, c0[i]);
+      let i1 = 0; for (let i = 0; i < c1.length; i++) if (c1[i] > c1[i1]) i1 = i;
+      const w3 = width3(Array.from(c0), xs), loss = -20 * Math.log10(c1[i1]), shift = xs[i1];
+      readout.innerHTML = `Zero-Doppler mainlobe (−3 dB) <b>${fmt(w3, "T")}</b> wide · peak sidelobe <b>${psl > 0 ? fmt(20 * Math.log10(psl), "dB") : "none"}</b> · ` +
+        `at ν = ${fmt(nu0)}/T the peak drops by <b>${fmt(loss, "dB")}</b>` + (Math.abs(shift) > 1.5 / N ? ` and moves to τ = <b>${fmt(shift, "T")}</b>` : " and stays at τ = 0") + ". " +
+        ({ lfm: "The ridge is tilted: Doppler is mistaken for a small range shift, but the echo is not lost (Doppler tolerant).",
+          rect: "One wide triangle in delay: resolution is set by the pulse length, and Doppler resolution by 1/T.",
+          barker13: "A sharp peak with −22 dB sidelobes, but the peak collapses once the Doppler phase turns by a large fraction of a cycle across the pulse.",
+          frank16: "Polyphase codes have low sidelobes and, like the chirp they approximate, a tilted ridge that tolerates some Doppler.",
+          random64: "Close to a thumbtack: one narrow peak on a flat floor near −10·log(64) ≈ −18 dB. Resolves in both delay and Doppler, at the price of the floor.",
+          costas: "Frequency hops in a Costas order: a thumbtack with low, evenly spread sidelobes, good in both delay and Doppler." })[st.kind];
+      s1.row.style.display = st.kind === "lfm" ? "" : "none";
+    }
+    onTheme(draw); draw();
+  }
+
+  // ================================================================== W2. phase-coded waveforms
+  function pcodeDemo(root) {
+    const W = 760, H = 420;
+    const st = { code: "barker-13", nu: 0, weak: -25, off: 9, filt: "mf" };
+    const s0 = selectCtrl("Code", [["barker-13", "Barker 13"], ["barker-7", "Barker 7"], ["barker-5", "Barker 5"], ["frank-16", "Frank 16"], ["frank-64", "Frank 64"],
+      ["p4-64", "P4 64"], ["random-64", "random binary 64"]], v => { st.code = v; upd(); });
+    const s1 = selectCtrl("Receive filter", [["mf", "matched filter"], ["ls", "mismatched filter (least squares, 3× longer)"]], v => { st.filt = v; upd(); });
+    const s2 = sl("Doppler across the pulse", 0, 1, 0.01, st.nu, v => fmt(v) + " cycles", v => { st.nu = v; upd(); });
+    const s3 = sl("Weak target level", -50, 0, 1, st.weak, v => v + " dB", v => { st.weak = v; upd(); });
+    const s4 = sl("Weak target offset", 1, 40, 1, st.off, v => v + " chips", v => { st.off = v; upd(); });
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, s3.row, s4.row],
+      "Top: the phase of each chip. Bottom: the receiver output, one sample per chip, for a strong target alone (grey) and for the strong target plus a weaker one (green; the orange lines mark its range and level). The Doppler shift applies to both echoes.");
+    const P1 = { x: 64, y: 26, w: 670, h: 84 }, P2 = { x: 64, y: 172, w: 670, h: 180 };
+    const cache = {};
+    function lsFilter(cr, ci) {                       // least-squares mismatched filter of length 3N, peak at the middle
+      const N = cr.length, L = 3 * N, M = N + L - 1, key = st.code;
+      if (cache[key]) return cache[key];
+      const Ar = new Float64Array(L * L), Ai = new Float64Array(L * L), br = new Float64Array(L), bi = new Float64Array(L), mid = (M - 1) / 2;
+      // conv matrix C[m][l] = c[m - l]; A = C^H C, b = C^H d with d = delta at mid
+      for (let p = 0; p < L; p++) for (let q = 0; q < L; q++) {
+        let sr = 0, si = 0;
+        for (let m = Math.max(p, q); m < Math.min(p, q) + N; m++) { const ar = cr[m - p], ai = -ci[m - p], xr = cr[m - q], xi = ci[m - q]; sr += ar * xr - ai * xi; si += ar * xi + ai * xr; }
+        Ar[p * L + q] = sr; Ai[p * L + q] = si;
+      }
+      for (let p = 0; p < L; p++) { const k = mid - p; if (k >= 0 && k < N) { br[p] = cr[k]; bi[p] = -ci[k]; } Ar[p * L + p] += 1e-6 * N; }
+      const [Ir, Ii] = cinv(Ar, Ai, L), h = cmatvec(Ir, Ii, L, br, bi);
+      return (cache[key] = h);
+    }
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const [nm, Ns] = st.code.split("-"), N = +Ns, ph = codePhases(nm, N);
+      const cr = Float64Array.from(ph, Math.cos), ci = Float64Array.from(ph, Math.sin);
+      // filter h (convolution, so the matched filter is the time-reversed conjugate)
+      let hr, hi;
+      if (st.filt === "mf") { hr = new Float64Array(N); hi = new Float64Array(N); for (let n = 0; n < N; n++) { hr[n] = cr[N - 1 - n]; hi[n] = -ci[N - 1 - n]; } }
+      else [hr, hi] = lsFilter(cr, ci);
+      const L = hr.length, pad = 50, len = N + 2 * pad + 45, a2 = Math.pow(10, st.weak / 20);
+      const rx = (withWeak) => {
+        const xr = new Float64Array(len), xi = new Float64Array(len);
+        const add = (d, amp, ph0) => { for (let n = 0; n < N; n++) { const p = ph[n] + 2 * Math.PI * st.nu * n / N + ph0; xr[d + n] += amp * Math.cos(p); xi[d + n] += amp * Math.sin(p); } };
+        add(pad, 1, 0); if (withWeak) add(pad + st.off, a2, 0.7);
+        return [xr, xi];
+      };
+      const conv = ([xr, xi]) => { const out = new Float64Array(len + L - 1); for (let m = 0; m < out.length; m++) { let sr = 0, si = 0; for (let l = 0; l < L; l++) { const k = m - l; if (k < 0 || k >= len) continue; sr += hr[l] * xr[k] - hi[l] * xi[k]; si += hr[l] * xi[k] + hi[l] * xr[k]; } out[m] = Math.hypot(sr, si); } return out; };
+      const yA = conv(rx(false)), yB = conv(rx(true));
+      // reference peak: zero Doppler, strong target alone
+      const st0 = st.nu; st.nu = 0; const yR = conv(rx(false)); st.nu = st0;
+      let pk = 0, ipk = 0; for (let i = 0; i < yR.length; i++) if (yR[i] > pk) { pk = yR[i]; ipk = i; }
+      const xs = [], dA = [], dB = []; for (let i = 0; i < yA.length; i++) { const c = i - ipk; if (c < -N - 5 || c > N + 45) continue; xs.push(c); dA.push(20 * Math.log10(yA[i] / pk + 1e-9)); dB.push(20 * Math.log10(yB[i] / pk + 1e-9)); }
+      // chips
+      ctx.fillStyle = T.panel; ctx.fillRect(P1.x, P1.y, P1.w, P1.h);
+      axes(ctx, T, P1, 0, N, -180, 180, "chip", "phase (°)", { ny: 2, ylOff: 34 });
+      const bw = P1.w / N;
+      ph.forEach((p, n) => { let d = ((p * 180 / Math.PI + 180) % 360 + 360) % 360 - 180; const y0 = mapY(P1, 0, -180, 180), y1 = mapY(P1, d, -180, 180); ctx.fillStyle = d >= 0 ? T.E : T.H; ctx.fillRect(P1.x + n * bw + bw * 0.12, Math.min(y0, y1), Math.max(1, bw * 0.76), Math.max(1.5, Math.abs(y1 - y0))); });
+      title(ctx, T, `${nm[0].toUpperCase() + nm.slice(1)} code, ${N} chips: phase of each chip`, P1.x, P1.y - 8);
+      // output
+      ctx.fillStyle = T.panel; ctx.fillRect(P2.x, P2.y, P2.w, P2.h);
+      const x0 = -N - 5, x1 = N + 45;
+      axes(ctx, T, P2, x0, x1, -60, 0, "delay (chips) relative to the strong target", "output (dB)", { ny: 6 });
+      const stems = (ys, c, dx, lw) => { ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = lw; xs.forEach((x, i) => { const v = Math.max(-60, ys[i]); if (v <= -59.9) return; const X = mapX(P2, x, x0, x1) + dx, Y = mapY(P2, v, -60, 0); ctx.beginPath(); ctx.moveTo(X, P2.y + P2.h); ctx.lineTo(X, Y); ctx.stroke(); ctx.fillRect(X - 1.6, Y - 1.6, 3.2, 3.2); }); };
+      ctx.save(); ctx.beginPath(); ctx.rect(P2.x, P2.y, P2.w, P2.h); ctx.clip(); stems(dA, T.line, -1.5, 1); stems(dB, T.acc, 1.5, 1.6); ctx.restore();
+      vline(ctx, P2, mapX(P2, st.off, x0, x1), T.amber, [3, 3], 1);
+      hline(ctx, P2, mapY(P2, st.weak, -60, 0), T.amber, [2, 4], 1);
+      title(ctx, T, "Receiver output (0 dB = matched-filter peak, no Doppler)", P2.x, P2.y - 8);
+      // metrics on the strong-target-alone output at this Doppler
+      let mA = 0, iA = 0; for (let i = 0; i < yA.length; i++) if (yA[i] > mA) { mA = yA[i]; iA = i; }
+      let psl = 0; for (let i = 0; i < yA.length; i++) if (Math.abs(i - iA) >= 1) psl = Math.max(psl, yA[i]);
+      const pslDb = 20 * Math.log10(psl / mA), lossDb = -20 * Math.log10(mA / pk);
+      // SNR loss of the filter: |h . s|^2 / (|h|^2 |s|^2)
+      let hs_r = 0, hs_i = 0, hh = 0; for (let l = 0; l < L; l++) hh += hr[l] * hr[l] + hi[l] * hi[l];
+      for (let n = 0; n < N; n++) { const l = (st.filt === "mf" ? N - 1 - n : (3 * N + N - 2) / 2 - n); if (l < 0 || l >= L) continue; hs_r += hr[l] * cr[n] - hi[l] * ci[n]; hs_i += hr[l] * ci[n] + hi[l] * cr[n]; }
+      const mm = st.filt === "mf" ? 0 : -10 * Math.log10((hs_r * hs_r + hs_i * hs_i) / (hh * N));
+      // is the weak target visible: its level vs the strongest sidelobe around it
+      const iw = iA + st.off, wv = yB[iw] / mA;
+      const visible = 20 * Math.log10(wv) > pslDb + 3;
+      readout.innerHTML = `Peak sidelobe <b>${fmt(pslDb, "dB")}</b>` + (nm === "barker" && st.filt === "mf" && st.nu === 0 ? ` (Barker: 1/N = ${fmt(-20 * Math.log10(N), "dB")})` : "") +
+        ` · Doppler loss <b>${fmt(lossDb, "dB")}</b>` + (st.filt === "ls" ? ` · mismatch SNR loss <b>${fmt(mm, "dB")}</b>` : "") +
+        ` · the weak target is <b>${visible ? "visible" : "hidden in the sidelobes"}</b>.` +
+        (st.nu > 0.3 && nm !== "frank" && nm !== "p4" ? " Binary codes break down when the Doppler phase turns by a large part of a cycle across the pulse." : "") +
+        (st.nu >= 0.2 && (nm === "frank" || nm === "p4") ? " The polyphase peak moves sideways and a second peak grows beside it: as with a chirp, Doppler turns into a range error." : "");
+    }
+    onTheme(draw); draw();
+  }
+
+  // ================================================================== W3. OFDM radar
+  function ofdmDemo(root) {
+    const W = 760, H = 440, Nc = 256, M = 128, df = 250e3, fs = Nc * df, fc = 77e9, lam = C0 / fc, dR = C0 / (2 * fs);
+    const st = { mod: "qam16", proc: "div", cp: 64, R3: 120, a3: -50, snr: 20 };
+    const s0 = selectCtrl("Data modulation", [["qpsk", "QPSK (constant amplitude)"], ["qam16", "16-QAM"], ["qam64", "64-QAM"]], v => { st.mod = v; upd(); });
+    s0.sel.value = st.mod;
+    const s1 = selectCtrl("Processing", [["div", "divide by the sent symbols"], ["corr", "correlate (multiply by their conjugate)"]], v => { st.proc = v; upd(); });
+    const s2 = selectCtrl("Cyclic prefix", [["64", "1/4 symbol (64 samples)"], ["32", "1/8 symbol (32 samples)"]], v => { st.cp = +v; upd(); });
+    const s3 = sl("Movable target range", 10, 290, 1, st.R3, v => v + " m", v => { st.R3 = v; upd(); });
+    const s4 = sl("Movable target level", -60, 0, 1, st.a3, v => v + " dB", v => { st.a3 = v; upd(); });
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, s3.row, s4.row],
+      "A 77 GHz OFDM radar (SNR 20 dB per sample): 256 subcarriers 250 kHz apart (64 MHz), 128 symbols, random data. Two strong targets (at 40 m and 95 m) and a third target whose range and level you can set. Left: range–Doppler map. Right: range profile at the third target's velocity (5 m/s), and the data constellation.");
+    const PM = { x: 62, y: 28, w: 390, h: 300 }, PR = { x: 512, y: 28, w: 230, h: 160 }, PQ = { x: 572, y: 252, w: 110, h: 110 };
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const r = rng(77), Ncp = st.cp, Ns = Nc + Ncp, Ts = Ns / fs;
+      const lv = { qpsk: [-1, 1], qam16: [-3, -1, 1, 3], qam64: [-7, -5, -3, -1, 1, 3, 5, 7] }[st.mod];
+      const norm = Math.sqrt(2 * lv.reduce((s, v) => s + v * v, 0) / lv.length);
+      const Xr = new Float64Array(M * Nc), Xi = new Float64Array(M * Nc);
+      for (let i = 0; i < M * Nc; i++) { Xr[i] = lv[Math.floor(r() * lv.length)] / norm; Xi[i] = lv[Math.floor(r() * lv.length)] / norm; }
+      // transmit: IFFT per symbol plus cyclic prefix
+      const L = M * Ns, sr = new Float64Array(L), si = new Float64Array(L), br = new Float64Array(Nc), bi = new Float64Array(Nc);
+      for (let m = 0; m < M; m++) {
+        for (let k = 0; k < Nc; k++) { br[k] = Xr[m * Nc + k]; bi[k] = Xi[m * Nc + k]; }
+        fft(br, bi, true);
+        for (let n = 0; n < Ns; n++) { const j = (n - Ncp + Nc) % Nc; sr[m * Ns + n] = br[j] / Math.sqrt(Nc); si[m * Ns + n] = bi[j] / Math.sqrt(Nc); }
+      }
+      const tg = [{ R: 40, v: 12, a: 0 }, { R: 95, v: -20, a: -6 }, { R: st.R3, v: 5, a: st.a3 }];
+      const yr = new Float64Array(L), yi = new Float64Array(L), sg = Math.pow(10, -st.snr / 20) / Math.SQRT2;
+      tg.forEach((t, ti) => {
+        const d = Math.round(t.R / dR), amp = Math.pow(10, t.a / 20), w = 2 * Math.PI * (2 * t.v / lam) / fs, p0 = 1.1 * ti;
+        for (let n = d; n < L; n++) { const p = w * n + p0, c = Math.cos(p), s = Math.sin(p); yr[n] += amp * (sr[n - d] * c - si[n - d] * s); yi[n] += amp * (sr[n - d] * s + si[n - d] * c); }
+      });
+      for (let n = 0; n < L; n++) { yr[n] += sg * gauss(r); yi[n] += sg * gauss(r); }
+      // receive: drop CP, FFT, divide or correlate, IFFT over subcarriers (range), FFT over symbols (Doppler)
+      const NR = 128, ND = 256, Z = new Float64Array(NR * ND);
+      const Rr = new Float64Array(M * NR), Ri = new Float64Array(M * NR);
+      for (let m = 0; m < M; m++) {
+        for (let k = 0; k < Nc; k++) { br[k] = yr[m * Ns + Ncp + k]; bi[k] = yi[m * Ns + Ncp + k]; }
+        fft(br, bi);
+        for (let k = 0; k < Nc; k++) {
+          const xr = Xr[m * Nc + k], xi = Xi[m * Nc + k], a = br[k] / Math.sqrt(Nc), b = bi[k] / Math.sqrt(Nc), w = hann(k, Nc);
+          if (st.proc === "div") { const d = xr * xr + xi * xi; br[k] = w * (a * xr + b * xi) / d; bi[k] = w * (b * xr - a * xi) / d; }
+          else { br[k] = w * (a * xr + b * xi); bi[k] = w * (b * xr - a * xi); }
+        }
+        fft(br, bi, true);
+        for (let q = 0; q < NR; q++) { Rr[m * NR + q] = br[q]; Ri[m * NR + q] = bi[q]; }
+      }
+      const cr = new Float64Array(ND), ci = new Float64Array(ND);
+      for (let q = 0; q < NR; q++) {
+        cr.fill(0); ci.fill(0);
+        for (let m = 0; m < M; m++) { const w = hann(m, M); cr[m] = w * Rr[m * NR + q]; ci[m] = w * Ri[m * NR + q]; }
+        fft(cr, ci);
+        for (let k = 0; k < ND; k++) { const j = (k + ND / 2) % ND; Z[k * NR + q] = Math.hypot(cr[j], ci[j]); }    // row k: Doppler bin, top = negative
+      }
+      const vOf = k => (k - ND / 2) / ND / Ts * lam / 2, VMAX = 60;
+      const k0 = Math.ceil(ND / 2 - VMAX / (lam / 2 / Ts) * ND), k1 = Math.floor(ND / 2 + VMAX / (lam / 2 / Ts) * ND);
+      const rows = k1 - k0 + 1, img = new Float64Array(rows * NR); let mx = 0;
+      for (let i = 0; i < rows; i++) for (let q = 0; q < NR; q++) { const v = Z[(k1 - i) * NR + q]; img[i * NR + q] = v; mx = Math.max(mx, v); }
+      heat(ctx, img, NR, rows, PM, -60, mx);
+      axes(ctx, T, PM, 0, NR * dR, vOf(k0), vOf(k1), "range (m)", "radial velocity (m/s)", { ylOff: 36 });
+      title(ctx, T, "Range–Doppler map (dB)", PM.x, PM.y - 8); colorbar(ctx, T, PM.x + PM.w - 110, PM.y - 16, 110, -60);
+      vline(ctx, PM, mapX(PM, Ncp * dR, 0, NR * dR), "#fff", [5, 4], 1);
+      label(ctx, T, "CP limit", mapX(PM, Ncp * dR, 0, NR * dR) + 4, PM.y + 14, "left", "#fff");
+      // range profile = max over Doppler
+      const kv = Math.round(ND / 2 + (2 * 5 / lam) * Ts * ND), prof = new Float64Array(NR); for (let q = 0; q < NR; q++) prof[q] = 20 * Math.log10(Z[kv * NR + q] / mx + 1e-12);
+      const xs = Array.from({ length: NR }, (_, q) => q * dR);
+      ctx.fillStyle = T.panel; ctx.fillRect(PR.x, PR.y, PR.w, PR.h);
+      axes(ctx, T, PR, 0, NR * dR, -70, 0, "range (m)", "dB", { ny: 7, ylOff: 30 });
+      plotLines(ctx, PR, xs, [{ y: Array.from(prof), c: T.acc, w: 1.5 }], 0, NR * dR, -70, 0);
+      vline(ctx, PR, mapX(PR, Math.round(st.R3 / dR) * dR, 0, NR * dR), T.amber, [3, 3], 1);
+      title(ctx, T, "Range profile at 5 m/s", PR.x, PR.y - 8);
+      // constellation
+      ctx.strokeStyle = T.border; ctx.strokeRect(PQ.x, PQ.y, PQ.w, PQ.h);
+      ctx.fillStyle = T.E; const sc = PQ.w / 2 / 1.6;
+      for (let i = 0; i < 400; i++) ctx.fillRect(PQ.x + PQ.w / 2 + Xr[i] * sc - 1.5, PQ.y + PQ.h / 2 - Xi[i] * sc - 1.5, 3, 3);
+      title(ctx, T, "Data symbols sent", PQ.x, PQ.y - 8);
+      // numbers: floor = median of the map away from targets, weak target level
+      const vals = []; for (let i = 0; i < img.length; i += 7) vals.push(img[i]); vals.sort((a, b) => a - b);
+      const floor = 20 * Math.log10(vals[vals.length >> 1] / mx), q3 = Math.round(st.R3 / dR);
+      let w3 = 0; for (let k = kv - 2; k <= kv + 2; k++) w3 = Math.max(w3, Z[k * NR + q3]);
+      const w3db = 20 * Math.log10(w3 / mx), isi = q3 > Ncp;
+      readout.innerHTML = `Range resolution c/2B = <b>${fmt(dR, "m")}</b> · velocity resolution <b>${fmt(lam / (2 * M * Ts), "m/s")}</b> · ` +
+        `maximum range without inter-symbol interference c·T<sub>CP</sub>/2 = <b>${fmt(Ncp * dR, "m")}</b> · ` +
+        `background floor <b>${fmt(floor, "dB")}</b> below the peak · movable target at <b>${fmt(w3db, "dB")}</b> (set to ${st.a3} dB)` +
+        (isi ? `. It is <b>beyond the cyclic prefix</b>: ${fmt((q3 - Ncp) / Nc * 100)}% of each symbol window holds the previous symbol, so the target loses ${fmt(-20 * Math.log10(1 - (q3 - Ncp) / Nc), "dB")} and the rest of its energy spreads into the floor (visible when the target is strong).` :
+          st.proc === "corr" && st.mod !== "qpsk" ? `. Correlation leaves the random amplitudes of the QAM data in the result, which spreads every target into a <b>data-dependent floor</b>; dividing removes the data exactly.` :
+            st.proc === "div" && st.mod !== "qpsk" ? `. Dividing removes the data exactly, but symbols near the centre of the constellation amplify the noise a little.` : `.`);
+    }
+    onTheme(draw); draw();
+  }
+
+  // ================================================================== M1. MIMO radar: the virtual array
+  function mimoVaDemo(root) {
+    const W = 760, H = 430;
+    const st = { Nt: 3, Nr: 4, sp: "fill", t1: 0, t2: 8 };
+    const s0 = sl("Transmitters", 1, 4, 1, st.Nt, v => String(v), v => { st.Nt = v; upd(); });
+    const s1 = sl("Receivers", 2, 8, 1, st.Nr, v => String(v), v => { st.Nr = v; upd(); });
+    const s2 = selectCtrl("Transmitter spacing", [["fill", "Nrx·λ/2 (virtual array without gaps)"], ["half", "λ/2 (virtual elements overlap)"], ["wide", "(Nrx+2)·λ/2 (sparse, with gaps)"]], v => { st.sp = v; upd(); });
+    const s3 = sl("Target 1 angle", -60, 60, 0.5, st.t1, v => v + "°", v => { st.t1 = v; upd(); });
+    const s4 = sl("Target 2 angle", -60, 60, 0.5, st.t2, v => v + "°", v => { st.t2 = v; upd(); });
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, s3.row, s4.row],
+      "Top: physical transmitters (red) and receivers (blue), and the virtual array: every transmitter–receiver pair acts like one element at the sum of their positions. Bottom: angle spectrum (conventional beamformer) using the receivers alone (grey) and the whole virtual array (green), for two equal targets (orange).");
+    const PA = { x: 60, y: 22, w: 680, h: 120 }, PB = { x: 60, y: 184, w: 680, h: 180 };
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const Nt = st.Nt, Nr = st.Nr, dt = { fill: Nr, half: 1, wide: Nr + 2 }[st.sp];
+      const tx = Array.from({ length: Nt }, (_, i) => i * dt), rxp = Array.from({ length: Nr }, (_, i) => i);
+      const virt = []; tx.forEach(t => rxp.forEach(r => virt.push(t + r)));
+      const uniq = [...new Set(virt)].sort((a, b) => a - b), span = Math.max(...virt) + 1;
+      // layout
+      const unit = Math.min(22, (PA.w - 40) / Math.max(span, tx[tx.length - 1] + 1));
+      const X = p => PA.x + 20 + p * unit, rowT = PA.y + 22, rowR = PA.y + 52, rowV = PA.y + 98;
+      label(ctx, T, "TX", PA.x - 30, rowT + 4, "left", T.H, "600 10.5px Inter, sans-serif"); label(ctx, T, "RX", PA.x - 30, rowR + 4, "left", T.E, "600 10.5px Inter, sans-serif");
+      label(ctx, T, "virtual", PA.x - 46, rowV + 4, "left", T.acc, "600 10.5px Inter, sans-serif");
+      tx.forEach(p => { ctx.fillStyle = T.H; ctx.beginPath(); ctx.moveTo(X(p), rowT - 7); ctx.lineTo(X(p) + 7, rowT + 6); ctx.lineTo(X(p) - 7, rowT + 6); ctx.closePath(); ctx.fill(); });
+      rxp.forEach(p => { ctx.fillStyle = T.E; ctx.beginPath(); ctx.arc(X(p), rowR, 5.5, 0, 2 * Math.PI); ctx.fill(); });
+      const cnt = {}; virt.forEach(v => cnt[v] = (cnt[v] || 0) + 1);
+      Object.keys(cnt).forEach(k => { const p = +k; ctx.fillStyle = T.acc; ctx.beginPath(); ctx.arc(X(p), rowV, 4.5, 0, 2 * Math.PI); ctx.fill(); if (cnt[k] > 1) label(ctx, T, "×" + cnt[k], X(p), rowV - 9, "center", T.muted, "9px Inter, sans-serif"); });
+      ctx.strokeStyle = T.grid; ctx.beginPath(); ctx.moveTo(PA.x + 10, rowV + 14); ctx.lineTo(PA.x + PA.w, rowV + 14); ctx.stroke();
+      label(ctx, T, "positions in units of λ/2", PA.x + PA.w, rowV + 26, "right", T.muted);
+      // spectra
+      const sv = (pos, th) => pos.map(p => Math.PI * p * Math.sin(th * Math.PI / 180));
+      const spectrum = pos => {
+        const xs = [], ys = []; let mx = 0;
+        for (let i = 0; i <= 600; i++) {
+          const th = -90 + i * 0.3; let re = 0, im = 0;
+          pos.forEach(p => { let xr = 0, xi = 0; [st.t1, st.t2].forEach(t => { const a = Math.PI * p * Math.sin(t * Math.PI / 180); xr += Math.cos(a); xi += Math.sin(a); });
+            const b = -Math.PI * p * Math.sin(th * Math.PI / 180); re += xr * Math.cos(b) - xi * Math.sin(b); im += xr * Math.sin(b) + xi * Math.cos(b); });
+          const v = re * re + im * im; xs.push(th); ys.push(v); mx = Math.max(mx, v);
+        }
+        return [xs, ys.map(v => db(v / mx))];
+      };
+      const [xs, yR] = spectrum(rxp), [, yV] = spectrum(virt);
+      ctx.fillStyle = T.panel; ctx.fillRect(PB.x, PB.y, PB.w, PB.h);
+      axes(ctx, T, PB, -90, 90, -40, 0, "angle (°)", "spectrum (dB)", { ny: 4 });
+      plotLines(ctx, PB, xs, [{ y: yR, c: T.line, w: 1.4 }, { y: yV, c: T.acc, w: 1.9 }], -90, 90, -40, 0);
+      [st.t1, st.t2].forEach(t => vline(ctx, PB, mapX(PB, t, -90, 90), T.amber, [3, 3], 1));
+      legend(ctx, T, PB.x + 10, PB.y + 16, [[T.line, `receivers only (${Nr} elements)`, "line"], [T.acc, `virtual array (${Nt}×${Nr} = ${Nt * Nr} channels)`, "line"]]);
+      title(ctx, T, "Angle spectrum", PB.x, PB.y - 8);
+      // resolved?
+      const res = ys => { const a = Math.min(st.t1, st.t2), b = Math.max(st.t1, st.t2), i1 = Math.round((a + 90) / 0.3), i2 = Math.round((b + 90) / 0.3); let dip = 0; for (let i = i1; i <= i2; i++) dip = Math.min(dip, ys[i]); return b - a > 0.2 && dip < Math.min(ys[i1], ys[i2]) - 3; };
+      const gaps = span - uniq.length, grating = st.sp === "wide";
+      const bwR = 0.886 * 2 / Nr * 180 / Math.PI, bwV = 0.886 * 2 / span * 180 / Math.PI;
+      readout.innerHTML = `${Nt * Nr} virtual channels, <b>${uniq.length} distinct positions</b>${gaps ? `, ${gaps} gaps` : ""} · aperture ${fmt(span / 2, "λ")} instead of ${fmt(Nr / 2, "λ")} · ` +
+        `beamwidth ≈ <b>${fmt(bwV, "°")}</b> instead of ${fmt(bwR, "°")} · ${res(yV) ? (res(yR) ? "both the virtual array and the receivers alone <b>resolve</b> the two targets." : "the virtual array <b>resolves</b> the two targets; the receivers alone do not.") : "the two targets are <b>not resolved</b>."}` +
+        (st.sp === "half" && Nt > 1 ? " With λ/2 transmitter spacing most virtual elements coincide: the aperture barely grows." : "") +
+        (grating && Nt > 1 ? " Gaps in the virtual array raise the sidelobes; regular gaps create grating lobes." : "");
+    }
+    onTheme(draw); draw();
+  }
+
+  // ================================================================== M2. separating the transmitters: TDM, DDM, CDM
+  function mimoSepDemo(root) {
+    const W = 760, H = 440, fc = 77e9, lam = C0 / fc, Tc = 50e-6, Nr = 4, VM = lam / (4 * Tc);
+    const st = { sch: "tdm", Nt: 3, v: 4, th: 20, comp: true };
+    const s0 = selectCtrl("Scheme", [["tdm", "TDM: transmitters take turns"], ["ddm", "DDM: phase ramp per transmitter (one empty band)"], ["cdm", "CDM: random ±1 code per transmitter"]], v => { st.sch = v; upd(); });
+    const s1 = sl("Transmitters", 2, 4, 1, st.Nt, v => String(v), v => { st.Nt = v; upd(); });
+    const s2 = sl("Target velocity", -19, 19, 0.25, st.v, v => fmt(v, "m/s"), v => { st.v = v; upd(); });
+    const s3 = sl("Target angle", -60, 60, 0.5, st.th, v => v + "°", v => { st.th = v; upd(); });
+    const s4 = selectCtrl("TDM motion compensation", [["on", "on"], ["off", "off"]], v => { st.comp = v === "on"; upd(); });
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, s3.row, s4.row],
+      `A 77 GHz MIMO radar with 4 receivers (λ/2 apart) and 2–4 transmitters spaced 4·λ/2, chirps every 50 µs (unambiguous velocity ±${VM.toFixed(1)} m/s with one transmitter). Top: the Doppler spectrum the receiver uses to find the target. Bottom: angle spectrum from the separated virtual array (green), compared with an ideal static measurement (grey, dashed).`);
+    const PD = { x: 62, y: 26, w: 670, h: 140 }, PA = { x: 62, y: 214, w: 670, h: 150 };
+    function dft(xr, xi, fn, freqs) {           // sum_m x[m] e^{-j 2 pi f m}, f in cycles per sample
+      return freqs.map(f => { let sr = 0, si = 0; for (let m = 0; m < xr.length; m++) { const p = -2 * Math.PI * f * m, c = Math.cos(p), s = Math.sin(p); sr += xr[m] * c - xi[m] * s; si += xr[m] * s + xi[m] * c; } return [sr, si]; });
+    }
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const Nt = st.Nt, fD = 2 * st.v / lam, r = rng(5), sg = 0.5, sth = Math.sin(st.th * Math.PI / 180);
+      const txp = Array.from({ length: Nt }, (_, t) => t * Nr), steer = (t, rr) => Math.PI * (txp[t] + rr) * sth;
+      const Mn = st.sch === "tdm" ? Nt * 64 : st.sch === "ddm" ? (Nt + 1) * Math.round(192 / (Nt + 1)) : 192;
+      const codes = Array.from({ length: Nt }, () => Array.from({ length: Mn }, () => (r() < 0.5 ? -1 : 1)));
+      // received chirp sequence per receiver
+      const X = Array.from({ length: Nr }, () => [new Float64Array(Mn), new Float64Array(Mn)]);
+      for (let m = 0; m < Mn; m++) for (let rr = 0; rr < Nr; rr++) {
+        let sr = 0, si = 0;
+        for (let t = 0; t < Nt; t++) {
+          let wr = 0, wi = 0;
+          if (st.sch === "tdm") { if (m % Nt === t) wr = 1; }
+          else if (st.sch === "ddm") { const p = 2 * Math.PI * t * m / (Nt + 1); wr = Math.cos(p); wi = Math.sin(p); }
+          else wr = codes[t][m];
+          const p = 2 * Math.PI * fD * m * Tc + steer(t, rr), c = Math.cos(p), s = Math.sin(p);
+          sr += wr * c - wi * s; si += wr * s + wi * c;
+        }
+        X[rr][0][m] = sr + sg * gauss(r); X[rr][1][m] = si + sg * gauss(r);
+      }
+      // separate into virtual channels z[t][r]
+      const z = Array.from({ length: Nt }, () => new Array(Nr)); let vest, vspan, specX = [], specY = [], extra = "";
+      if (st.sch === "tdm") {
+        const PRFe = 1 / (Nt * Tc), K = 256, fr = Array.from({ length: K }, (_, k) => (k - K / 2) / K);   // cycles per TX slot sample
+        const S = []; for (let t = 0; t < Nt; t++) for (let rr = 0; rr < Nr; rr++) {
+          const xr = [], xi = []; for (let l = 0; l < 64; l++) { const w = hann(l, 64); xr.push(w * X[rr][0][t + Nt * l]); xi.push(w * X[rr][1][t + Nt * l]); }
+          S.push(dft(xr, xi, 0, fr));
+        }
+        const P = fr.map((_, k) => S.reduce((s, c) => s + c[k][0] ** 2 + c[k][1] ** 2, 0)); let kp = 0; P.forEach((p, k) => { if (p > P[kp]) kp = k; });
+        const fhat = fr[kp] * PRFe; vest = fhat * lam / 2; vspan = VM / Nt;
+        for (let t = 0; t < Nt; t++) for (let rr = 0; rr < Nr; rr++) {
+          let [a, b] = S[t * Nr + rr][kp];
+          if (st.comp) { const p = -2 * Math.PI * fhat * t * Tc, c = Math.cos(p), s = Math.sin(p); [a, b] = [a * c - b * s, a * s + b * c]; }
+          z[t][rr] = [a, b];
+        }
+        specX = fr.map(f => f * PRFe * lam / 2); specY = P;
+        extra = st.comp ? (Math.abs(st.v) > vspan ? ` The target is faster than ±${fmt(vspan, "m/s")}: its Doppler aliases, the compensation uses the wrong value and the angle is wrong.` : ` Each transmitter fires ${fmt(Tc * 1e6, "µs")} after the previous one, so the target moves between them; the compensation removes the resulting phase step.`) :
+          ` Without compensation the target's motion between transmit slots adds a phase step of ${fmt(2 * Math.PI * fD * Tc * 180 / Math.PI, "°")} from one transmitter to the next, which looks like an angle shift.`;
+      } else {
+        const K = (Nt + 1) * Math.round(512 / (Nt + 1)), fr = Array.from({ length: K }, (_, k) => (k - K / 2) / K);   // cycles per chirp; K is a multiple of Nt+1 so the DDM bands fall on bins
+        if (st.sch === "ddm") {
+          const S = X.map(([xr, xi]) => dft(xr.map((v, m) => v * hann(m, Mn)), xi.map((v, m) => v * hann(m, Mn)), 0, fr));
+          const P = fr.map((_, k) => S.reduce((s, c) => s + c[k][0] ** 2 + c[k][1] ** 2, 0));
+          let kp = 0; P.forEach((p, k) => { if (p > P[kp]) kp = k; });
+          const slot = K / (Nt + 1), wrapK = k => ((Math.round(k) % K) + K) % K;
+          let best = 0, bh = 0; for (let h = 0; h <= Nt; h++) { const e = P[wrapK(kp + (Nt - h) * slot)]; if (h === 0 || e < best) { best = e; bh = h; } }
+          const k0 = wrapK(kp - bh * slot);
+          for (let t = 0; t < Nt; t++) for (let rr = 0; rr < Nr; rr++) z[t][rr] = S[rr][wrapK(k0 + t * slot)];
+          vest = fr[k0] / Tc * lam / 2; vspan = VM;
+          specX = fr.map(f => f / Tc * lam / 2); specY = P;
+          extra = ` The ${Nt} transmitters appear as ${Nt} copies of the target, ${fmt(2 * VM / (Nt + 1), "m/s")} apart. The empty band (one band with no transmitter) tells which copy belongs to transmitter 1, so the full ±${fmt(VM, "m/s")} is kept, at the cost of one band; with many targets the bands fill up and this gets harder.`;
+        } else {
+          const S = []; for (let t = 0; t < Nt; t++) for (let rr = 0; rr < Nr; rr++) S.push(dft(X[rr][0].map((v, m) => v * codes[t][m] * hann(m, Mn)), X[rr][1].map((v, m) => v * codes[t][m] * hann(m, Mn)), 0, fr));
+          const P0 = fr.map((_, k) => { let s = 0; for (let rr = 0; rr < Nr; rr++) s += S[rr][k][0] ** 2 + S[rr][k][1] ** 2; return s; });
+          let kp = 0; P0.forEach((p, k) => { if (p > P0[kp]) kp = k; });
+          for (let t = 0; t < Nt; t++) for (let rr = 0; rr < Nr; rr++) z[t][rr] = S[t * Nr + rr][kp];
+          vest = fr[kp] / Tc * lam / 2; vspan = VM;
+          specX = fr.map(f => f / Tc * lam / 2); specY = P0;
+          const sorted = [...P0].sort((a, b) => a - b), fl = 10 * Math.log10(sorted[K >> 1] / P0[kp]);
+          extra = ` After decoding transmitter 1, the other ${Nt - 1} transmitter${Nt > 2 ? "s" : ""} spread${Nt > 2 ? "" : "s"} into a noise-like floor about ${fmt(-fl, "dB")} below the peak, roughly 10·log(chirps ÷ other transmitters): a weak target near a strong one can be lost in it. More chirps per frame push the floor down.`;
+        }
+      }
+      // Doppler plot
+      const mxP = Math.max(...specY), x0 = -VM, x1 = VM;
+      ctx.fillStyle = T.panel; ctx.fillRect(PD.x, PD.y, PD.w, PD.h);
+      if (st.sch === "tdm") { ctx.fillStyle = T.grid; ctx.fillRect(PD.x, PD.y, mapX(PD, -vspan, x0, x1) - PD.x, PD.h); ctx.fillRect(mapX(PD, vspan, x0, x1), PD.y, PD.x + PD.w - mapX(PD, vspan, x0, x1), PD.h); label(ctx, T, "outside the TDM range", PD.x + 6, PD.y + 14, "left", T.muted); }
+      axes(ctx, T, PD, x0, x1, -40, 0, "velocity (m/s)", "dB", { ny: 4, ylOff: 30 });
+      plotLines(ctx, PD, specX, [{ y: specY.map(v => db(v / mxP)), c: T.E, w: 1.5 }], x0, x1, -40, 0);
+      vline(ctx, PD, mapX(PD, st.v, x0, x1), T.amber, [3, 3], 1);
+      title(ctx, T, { tdm: "Doppler spectrum of each transmitter's own chirps (summed)", ddm: "Doppler spectrum of one frame (all transmitters at once)", cdm: "Doppler spectrum after decoding transmitter 1" }[st.sch], PD.x, PD.y - 8);
+      // angle spectra
+      const pos = [], val = []; for (let t = 0; t < Nt; t++) for (let rr = 0; rr < Nr; rr++) { pos.push(txp[t] + rr); val.push(z[t][rr]); }
+      const xs = [], yA = [], yI = []; let mA = 0, mI = 0, ip = 0;
+      for (let i = 0; i <= 600; i++) {
+        const th = -90 + i * 0.3, s = Math.sin(th * Math.PI / 180); let ar = 0, ai = 0, br = 0, bi = 0;
+        pos.forEach((p, j) => { const q = -Math.PI * p * s, c = Math.cos(q), sn = Math.sin(q); ar += val[j][0] * c - val[j][1] * sn; ai += val[j][0] * sn + val[j][1] * c; const u = Math.PI * p * sth + q; br += Math.cos(u); bi += Math.sin(u); });
+        const a = ar * ar + ai * ai, b = br * br + bi * bi; xs.push(th); yA.push(a); yI.push(b); if (a > mA) { mA = a; ip = i; } mI = Math.max(mI, b);
+      }
+      ctx.fillStyle = T.panel; ctx.fillRect(PA.x, PA.y, PA.w, PA.h);
+      axes(ctx, T, PA, -90, 90, -40, 0, "angle (°)", "dB", { ny: 4, ylOff: 30 });
+      plotLines(ctx, PA, xs, [{ y: yI.map(v => db(v / mI)), c: T.line, w: 1.2, dash: [4, 3] }, { y: yA.map(v => db(v / mA)), c: T.acc, w: 1.9 }], -90, 90, -40, 0);
+      vline(ctx, PA, mapX(PA, st.th, -90, 90), T.amber, [3, 3], 1);
+      title(ctx, T, `Angle spectrum from the ${Nt * Nr}-channel virtual array`, PA.x, PA.y - 8);
+      const thE = xs[ip], err = thE - st.th;
+      readout.innerHTML = `Unambiguous velocity <b>±${fmt(vspan, "m/s")}</b> · estimated velocity <b>${fmt(vest, "m/s")}</b> (true ${fmt(st.v, "m/s")}) · ` +
+        `estimated angle <b>${fmt(thE, "°")}</b>, error <b style="color:${Math.abs(err) > 1 ? "#e5484d" : "#2fb36a"}">${fmt(err, "°")}</b>.` + extra;
+      s4.row.style.display = st.sch === "tdm" ? "" : "none";
+    }
+    onTheme(draw); draw();
+  }
+
+  // ================================================================== M3. near-field MIMO radar
+  function nfMimoDemo(root) {
+    const W = 760, H = 380, f0 = 75e9, NF = 64, Bw = 4e9, dfq = Bw / NF, lam = C0 / 77e9, KZ = 1024;
+    const st = { arr: "small", R0: 0.6 };
+    const s0 = selectCtrl("Array", [["small", "4 TX × 16 RX (12 cm)"], ["large", "8 TX × 16 RX (25 cm)"]], v => { st.arr = v; upd(); });
+    const s1 = sl("Scene distance", 0.25, 2, 0.05, st.R0, v => fmt(v, "m"), v => { st.R0 = v; upd(); });
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row],
+      "A 77 GHz MIMO radar with 4 GHz bandwidth imaging three point targets (orange circles). The same data are focused with three models of the echo path: far field (plane waves), the virtual-array approximation (each transmitter–receiver pair replaced by one monostatic element at their midpoint), and the exact transmitter-to-target-to-receiver distance.");
+    const P = [{ x: 30, y: 34, w: 226, h: 200 }, { x: 272, y: 34, w: 226, h: 200 }, { x: 514, y: 34, w: 226, h: 200 }];
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const Nt = st.arr === "small" ? 4 : 8, Nr = 16, R0 = st.R0;
+      const txs = Array.from({ length: Nt }, (_, t) => (t - (Nt - 1) / 2) * Nr * lam / 2), rxs = Array.from({ length: Nr }, (_, r) => (r - (Nr - 1) / 2) * lam / 2);
+      const tg = [[0, R0], [R0 * Math.sin(-0.35) * 0.9, R0 * Math.cos(-0.35) * 0.9], [R0 * Math.sin(0.42) * 1.1, R0 * Math.cos(0.42) * 1.1]];
+      const path = (p, xt, xr) => Math.hypot(p[0] - xt, p[1]) + Math.hypot(p[0] - xr, p[1]);
+      // range-compressed profile per channel: prof[c](D) = sum_i y[c,i] w_i e^{+j 2 pi (f0 + i df) D / c}
+      const ch = []; txs.forEach(xt => rxs.forEach(xr => ch.push([xt, xr])));
+      const prof = ch.map(([xt, xr]) => {
+        const re = new Float64Array(KZ), im = new Float64Array(KZ);
+        for (let i = 0; i < NF; i++) { let a = 0, b = 0; const f = f0 + i * dfq; tg.forEach(p => { const ph = -2 * Math.PI * f * path(p, xt, xr) / C0; a += Math.cos(ph); b += Math.sin(ph); }); const w = hann(i, NF); re[i] = a * w; im[i] = b * w; }
+        fft(re, im, true); return [re, im];
+      });
+      const Dmax = C0 / dfq;           // unambiguous path length
+      const sample = (c, D) => {        // interpolated profile times the carrier phase at f0
+        const u = ((D / Dmax) * KZ % KZ + KZ) % KZ, i = Math.floor(u), a = u - i, j = (i + 1) % KZ, [re, im] = prof[c];
+        const pr = re[i] * (1 - a) + re[j] * a, pi = im[i] * (1 - a) + im[j] * a, ph = 2 * Math.PI * f0 * D / C0, cc = Math.cos(ph), s = Math.sin(ph);
+        return [pr * cc - pi * s, pr * s + pi * cc];
+      };
+      const models = [
+        (p, xt, xr) => { const R = Math.hypot(p[0], p[1]); return 2 * R - (xt + xr) * p[0] / R; },
+        (p, xt, xr) => 2 * Math.hypot(p[0] - (xt + xr) / 2, p[1]),
+        path];
+      const names = ["Far field (plane waves)", "Virtual array (midpoints)", "Exact bistatic paths"];
+      const nx = 90, ny = 80, X0 = -0.65 * R0, X1 = 0.65 * R0, Y0 = 0.55 * R0, Y1 = 1.4 * R0;
+      const img = (mod, p) => { let a = 0, b = 0; ch.forEach(([xt, xr], c) => { const [u, v] = sample(c, mod(p, xt, xr)); a += u; b += v; }); return Math.hypot(a, b); };
+      const ref = img(path, tg[0]);
+      const pk = [];
+      models.forEach((mod, mi) => {
+        const A = new Float64Array(nx * ny);
+        for (let iy = 0; iy < ny; iy++) for (let ix = 0; ix < nx; ix++) A[iy * nx + ix] = img(mod, [X0 + (X1 - X0) * ix / (nx - 1), Y1 - (Y1 - Y0) * iy / (ny - 1)]);
+        heat(ctx, A, nx, ny, P[mi], -30, ref);
+        axes(ctx, T, P[mi], X0, X1, Y0, Y1, "x (m)", mi === 0 ? "y (m)" : "", { nx: 4, ny: 4, ylOff: 22, fx: v => +v.toFixed(2) });
+        title(ctx, T, names[mi], P[mi].x, P[mi].y - 10);
+        const s = mk2(ctx, P[mi], X0, X1, Y0, Y1);
+        tg.forEach(p => { ctx.strokeStyle = T.amber; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(s.sx(p[0]), s.sy(p[1]), 7, 0, 2 * Math.PI); ctx.stroke(); });
+        // best peak near each target (search a small box) relative to the exact model at the true position
+        pk.push(tg.map(p => { let m = 0; for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) m = Math.max(m, img(mod, [p[0] + dx * 0.004 * R0, p[1] + dy * 0.004 * R0])); return 20 * Math.log10(m / img(path, p)); }));
+      });
+      colorbar(ctx, T, P[2].x + P[2].w - 110, 16, 110, -30);
+      // numbers
+      const Dph = (Nt - 1) * Nr * lam / 2 + (Nr - 1) * lam / 2, dF = 2 * Dph * Dph / lam;
+      const spread = m => { const d = ch.map(([xt, xr]) => path(tg[0], xt, xr) - models[m](tg[0], xt, xr)); return Math.max(...d) - Math.min(...d); }, errPC = spread(1), errFF = spread(0);
+      const k = 2 * Math.PI / lam, yT = 290;
+      [`Physical aperture ${fmt(Dph * 100, "cm")} · ${Nt * Nr} channels · Fraunhofer distance 2D²/λ ≈ ${fmt(dF, "m")}`,
+        `Spread of the path error across channels (centre target): far field ${fmt(errFF * 1e3, "mm")} (${fmt(k * errFF, "rad")}), midpoint model ${fmt(errPC * 1e3, "mm")} (${fmt(k * errPC, "rad")})`,
+        `Peak level relative to exact focusing (centre, left, right target):`,
+        `   far field: ${pk[0].map(v => fmt(v, "dB")).join(", ")}     midpoint: ${pk[1].map(v => fmt(v, "dB")).join(", ")}`].forEach((t, i) => label(ctx, T, t, 34, yT + 18 * i, "left", i === 2 ? T.fg : T.muted));
+      const worstPC = Math.min(...pk[1]), worstFF = Math.min(...pk[0]);
+      readout.innerHTML = `At ${fmt(R0, "m")} the scene is ${R0 < dF ? `<b>well inside the Fraunhofer distance</b> (${fmt(dF, "m")})` : "beyond the Fraunhofer distance"}. ` +
+        `Far-field processing loses up to <b>${fmt(-worstFF, "dB")}</b> and blurs the targets; the midpoint (virtual-array) model loses up to <b>${fmt(-worstPC, "dB")}</b>` +
+        (k * errPC > Math.PI / 4 ? `: its path error exceeds λ/8, so <b>a near-field MIMO image must use the true transmitter and receiver positions</b>.` : `: at this distance the midpoint approximation is adequate${worstFF < -1 ? ", but the far-field model is not" : ""}.`);
+    }
+    onTheme(draw); draw();
+  }
+
   // ------------------------------------------------------------------ bootstrap
   const DEMOS = {
     "radar-intro": radarIntro, "radar-chain": radarChain, "radar-eq": radarEq, prf: prfDemo, iq: iqDemo, "pulse-comp": pulseComp, "rd-map": rdMap,
     mti: mtiDemo, cfar: cfarDemo, doa: doaDemo, fmcw: fmcwDemo, stap: stapDemo, "nf-radar": nfRadar, "nf-doppler": nfDoppler, "nf-vel": nfVel,
-    drone: droneDemo, vitals: vitalsDemo, cabin: cabinDemo
+    drone: droneDemo, vitals: vitalsDemo, cabin: cabinDemo,
+    ambiguity: ambDemo, "phase-codes": pcodeDemo, ofdm: ofdmDemo, "mimo-virtual": mimoVaDemo, "mimo-sep": mimoSepDemo, "nf-mimo": nfMimoDemo
   };
   function init() {
     document.querySelectorAll(".nf-demo:not([data-ready])").forEach(root => {

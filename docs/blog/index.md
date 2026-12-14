@@ -34,7 +34,7 @@ one another, but each post states what it assumes, so you can also jump straight
 
     ---
 
-    Radar from first principles (range equation, pulse compression, Doppler, MTI, CFAR, arrays, FMCW, STAP); near-field radar and transverse velocity; drones, vital signs and in-cabin sensing.
+    Radar from first principles (range equation, pulse compression, Doppler, MTI, CFAR, arrays, FMCW, STAP); waveforms (ambiguity function, phase codes, OFDM) and MIMO radar; near-field radar and transverse velocity; drones, vital signs and in-cabin sensing.
 
 -   :material-map-marker-radius:{ .lg .middle } **[Localization](localization/index.md)**
 
@@ -93,7 +93,13 @@ one another, but each post states what it assumes, so you can also jump straight
 | [Angle Estimation with Arrays](sensing/angle-estimation.md) | Sensing | <span class="nf-status ready">published</span> |
 | [FMCW Radar](sensing/fmcw-radar.md) | Sensing | <span class="nf-status ready">published</span> |
 | [Space–Time Adaptive Processing (STAP)](sensing/stap.md) | Sensing | <span class="nf-status ready">published</span> |
+| [The Ambiguity Function](sensing/ambiguity-function.md) | Sensing | <span class="nf-status ready">published</span> |
+| [Phase-Coded Waveforms](sensing/phase-coded-waveforms.md) | Sensing | <span class="nf-status ready">published</span> |
+| [OFDM Radar](sensing/ofdm-radar.md) | Sensing | <span class="nf-status ready">published</span> |
+| [MIMO Radar and the Virtual Array](sensing/mimo-radar.md) | Sensing | <span class="nf-status ready">published</span> |
+| [Separating the Transmitters: TDM, DDM and CDM](sensing/mimo-waveform-separation.md) | Sensing | <span class="nf-status ready">published</span> |
 | [Near-Field Radar: Range from Wavefront Curvature](sensing/near-field-radar.md) | Sensing | <span class="nf-status ready">published</span> |
+| [Near-Field MIMO Radar](sensing/near-field-mimo-radar.md) | Sensing | <span class="nf-status ready">published</span> |
 | [Doppler Across the Aperture](sensing/doppler-across-aperture.md) | Sensing | <span class="nf-status ready">published</span> |
 | [Estimating Transverse Velocity](sensing/transverse-velocity.md) | Sensing | <span class="nf-status ready">published</span> |
 | [Drone Detection and Parameter Estimation](sensing/drone-sensing.md) | Sensing | <span class="nf-status ready">published</span> |

@@ -92,4 +92,4 @@ few Doppler bins), and others. They lose little performance for a large drop in 
 
 ---
 
-:octicons-arrow-left-24: [FMCW Radar](fmcw-radar.md) &nbsp;·&nbsp; [Near-Field Radar: Range from Wavefront Curvature](near-field-radar.md) :octicons-arrow-right-24:
+:octicons-arrow-left-24: [FMCW Radar](fmcw-radar.md) &nbsp;·&nbsp; [The Ambiguity Function](ambiguity-function.md) :octicons-arrow-right-24:

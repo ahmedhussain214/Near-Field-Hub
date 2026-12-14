@@ -35,7 +35,7 @@ Things to try:
 
 - **Two sources 12° apart, 8 elements.** The beamformer barely separates them (beamwidth 12.7°); MVDR separates them clearly.
 - **Lower the SNR to 0 dB.** MVDR loses its advantage: super-resolution needs SNR and many snapshots.
-- **Spacing 1λ.** Grating lobes appear: the phase ramp of one direction is indistinguishable from that of another, because the array samples space too sparsely. Keep $d \le \lambda/2$, or use the extra spacing deliberately with [MIMO virtual arrays](../imaging/mimo-virtual-arrays.md).
+- **Spacing 1λ.** Grating lobes appear: the phase ramp of one direction is indistinguishable from that of another, because the array samples space too sparsely. Keep $d \le \lambda/2$, or use the extra spacing deliberately with a [MIMO virtual array](mimo-radar.md).
 - **64 elements.** The beam is under 2° wide. For a monostatic radar, angle resolution and range resolution together give a 2D picture of the scene.
 
 ## 2. Methods
