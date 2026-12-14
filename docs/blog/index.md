@@ -28,7 +28,7 @@ one another, but each post states what it assumes, so you can also jump straight
 
     ---
 
-    Regions & boundaries, degrees of freedom, capacity, array geometries, visibility regions, wideband.
+    The full link (coding, mapping, pulse shaping, detection, synchronization, estimation), then channel models, OFDM, massive MIMO and the near field.
 
 -   :material-radar:{ .lg .middle } **[Sensing](sensing/index.md)**
 
@@ -75,6 +75,15 @@ one another, but each post states what it assumes, so you can also jump straight
 | [Fields & Radiation Patterns](electromagnetics/fields-and-radiation-patterns.md) | Electromagnetics | <span class="nf-status ready">published</span> |
 | [Fields of an Isotropic Antenna](electromagnetics/isotropic-antenna.md) | Electromagnetics | <span class="nf-status ready">published</span> |
 | [Antenna Arrays](electromagnetics/antenna-arrays.md) | Electromagnetics | <span class="nf-status ready">published</span> |
+| [The Communication Chain, End to End](communication/communication-chain.md) | Communication | <span class="nf-status ready">published</span> |
+| [Channel Coding: Redundancy on Purpose](communication/channel-coding.md) | Communication | <span class="nf-status ready">published</span> |
+| [Symbol Mapping: From Bits to Constellation Points](communication/symbol-mapping.md) | Communication | <span class="nf-status ready">published</span> |
+| [Pulse Shaping and the Nyquist Criterion](communication/pulse-shaping.md) | Communication | <span class="nf-status ready">published</span> |
+| [I/Q Modulation: From Baseband to the Carrier](communication/iq-modulation.md) | Communication | <span class="nf-status ready">published</span> |
+| [Noise, SNR and Eb/N0](communication/noise-and-snr.md) | Communication | <span class="nf-status ready">published</span> |
+| [Detection and Bit Error Rate](communication/detection-and-ber.md) | Communication | <span class="nf-status ready">published</span> |
+| [Synchronization: Timing, Frequency and Phase](communication/synchronization.md) | Communication | <span class="nf-status ready">published</span> |
+| [Channel Estimation and Equalization](communication/channel-estimation-equalization.md) | Communication | <span class="nf-status ready">published</span> |
 | [Regions & Boundaries](communication/regions-and-boundaries.md) | Communication | <span class="nf-status">outline</span> |
 | [Degrees of Freedom](communication/degrees-of-freedom.md) | Communication | <span class="nf-status">outline</span> |
 | [Near-Field Capacity](communication/capacity.md) | Communication | <span class="nf-status">outline</span> |

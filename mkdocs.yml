@@ -59,6 +59,7 @@ extra_javascript:
   - javascripts/nf-img.js
   - javascripts/nf-loc.js
   - javascripts/nf-sens.js
+  - javascripts/nf-comm.js
 
 markdown_extensions:
   - abbr
@@ -126,6 +127,15 @@ nav:
           - Antenna Arrays: blog/electromagnetics/antenna-arrays.md
       - Communication:
           - blog/communication/index.md
+          - "The Communication Chain, End to End": blog/communication/communication-chain.md
+          - "Channel Coding: Redundancy on Purpose": blog/communication/channel-coding.md
+          - "Symbol Mapping: From Bits to Constellation Points": blog/communication/symbol-mapping.md
+          - "Pulse Shaping and the Nyquist Criterion": blog/communication/pulse-shaping.md
+          - "I/Q Modulation: From Baseband to the Carrier": blog/communication/iq-modulation.md
+          - "Noise, SNR and Eb/N0": blog/communication/noise-and-snr.md
+          - "Detection and Bit Error Rate": blog/communication/detection-and-ber.md
+          - "Synchronization: Timing, Frequency and Phase": blog/communication/synchronization.md
+          - "Channel Estimation and Equalization": blog/communication/channel-estimation-equalization.md
           - Regions & Boundaries: blog/communication/regions-and-boundaries.md
           - Degrees of Freedom: blog/communication/degrees-of-freedom.md
           - Near-Field Capacity: blog/communication/capacity.md
