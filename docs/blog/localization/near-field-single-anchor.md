@@ -5,7 +5,7 @@ description: "How one large array locates a user in angle and range from a singl
 
 # Single-Anchor Localization in the Near Field
 
-<span class="nf-status ready">published</span> \&nbsp; :material-clock-outline: 6 min read \&nbsp; · \&nbsp; **Category:** Localization
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 6 min read &nbsp; · &nbsp; **Category:** Localization
 
 !!! abstract "In this post"
     - Why a **single** large array can measure **range** as well as angle

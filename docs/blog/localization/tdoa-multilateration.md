@@ -5,7 +5,7 @@ description: "Locating a target from arrival-time differences at synchronised an
 
 # TDoA and Multilateration
 
-<span class="nf-status ready">published</span> \&nbsp; :material-clock-outline: 4 min read \&nbsp; · \&nbsp; **Category:** Localization
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 4 min read &nbsp; · &nbsp; **Category:** Localization
 
 !!! abstract "In this post"
     - **Time difference of arrival**: why the target's clock drops out

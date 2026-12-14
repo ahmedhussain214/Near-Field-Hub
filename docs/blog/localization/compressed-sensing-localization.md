@@ -5,7 +5,7 @@ description: "Sparse recovery for direction finding and localization: why it res
 
 # Compressed Sensing for Localization
 
-<span class="nf-status ready">published</span> \&nbsp; :material-clock-outline: 6 min read \&nbsp; · \&nbsp; **Category:** Localization
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 6 min read &nbsp; · &nbsp; **Category:** Localization
 
 !!! abstract "In this post"
     - Localization as a **sparse** problem: few sources, many candidate positions

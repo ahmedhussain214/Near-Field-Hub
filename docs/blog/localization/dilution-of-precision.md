@@ -5,7 +5,7 @@ description: "Why the same measurement noise gives very different position error
 
 # Geometry and Dilution of Precision
 
-<span class="nf-status ready">published</span> \&nbsp; :material-clock-outline: 4 min read \&nbsp; · \&nbsp; **Category:** Localization
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 4 min read &nbsp; · &nbsp; **Category:** Localization
 
 !!! abstract "In this post"
     - **Dilution of precision (DOP)**: how geometry amplifies measurement noise

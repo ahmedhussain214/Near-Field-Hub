@@ -5,7 +5,7 @@ description: "Measuring distance from carrier phase at several frequencies: slop
 
 # Phase-Based Ranging
 
-<span class="nf-status ready">published</span> \&nbsp; :material-clock-outline: 4 min read \&nbsp; · \&nbsp; **Category:** Localization
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 4 min read &nbsp; · &nbsp; **Category:** Localization
 
 !!! abstract "In this post"
     - Distance from the **slope of phase versus frequency**

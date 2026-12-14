@@ -5,7 +5,7 @@ description: "How accurately one array can locate a user: Cramér–Rao bounds v
 
 # Near-Field Localization Accuracy
 
-<span class="nf-status ready">published</span> \&nbsp; :material-clock-outline: 5 min read \&nbsp; · \&nbsp; **Category:** Localization
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 5 min read &nbsp; · &nbsp; **Category:** Localization
 
 !!! abstract "In this post"
     - **Cramér–Rao bounds** for range and cross-range from a single array

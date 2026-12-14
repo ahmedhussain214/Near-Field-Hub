@@ -5,7 +5,7 @@ description: "Smoothing noisy position fixes with a motion model: the predict–
 
 # Kalman Filtering for Tracking
 
-<span class="nf-status ready">published</span> \&nbsp; :material-clock-outline: 5 min read \&nbsp; · \&nbsp; **Category:** Localization
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 5 min read &nbsp; · &nbsp; **Category:** Localization
 
 !!! abstract "In this post"
     - The **predict–correct** cycle of the Kalman filter

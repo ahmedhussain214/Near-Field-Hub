@@ -5,7 +5,7 @@ description: "Continuous single-anchor localization of a moving user, and how th
 
 # Tracking a User with One Near-Field Array
 
-<span class="nf-status ready">published</span> \&nbsp; :material-clock-outline: 4 min read \&nbsp; · \&nbsp; **Category:** Localization
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 4 min read &nbsp; · &nbsp; **Category:** Localization
 
 !!! abstract "In this post"
     - **Tracking** a moving user from one array, one pilot at a time

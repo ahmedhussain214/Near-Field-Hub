@@ -5,7 +5,7 @@ description: "ToA, TDoA, AoA and RSS side by side in the same room, with physica
 
 # Comparing Localization Methods
 
-<span class="nf-status ready">published</span> \&nbsp; :material-clock-outline: 5 min read \&nbsp; · \&nbsp; **Category:** Localization
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 5 min read &nbsp; · &nbsp; **Category:** Localization
 
 !!! abstract "In this post"
     - All four classical methods **in the same scene**, with noise tied to bandwidth, SNR, antennas and shadowing

@@ -5,7 +5,7 @@ description: "What a positioning system measures, how measurements become a posi
 
 # Localization Basics: Measurements, Geometry and Resolution
 
-<span class="nf-status ready">published</span> \&nbsp; :material-clock-outline: 5 min read \&nbsp; · \&nbsp; **Category:** Localization
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 5 min read &nbsp; · &nbsp; **Category:** Localization
 
 !!! abstract "In this post"
     - The four things a radio can measure: **time, angle, power and phase**

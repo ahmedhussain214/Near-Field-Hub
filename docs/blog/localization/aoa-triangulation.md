@@ -5,7 +5,7 @@ description: "Direction finding with antenna arrays, the phase interferometer an
 
 # Angle of Arrival and Triangulation
 
-<span class="nf-status ready">published</span> \&nbsp; :material-clock-outline: 5 min read \&nbsp; · \&nbsp; **Category:** Localization
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 5 min read &nbsp; · &nbsp; **Category:** Localization
 
 !!! abstract "In this post"
     - Measuring direction with **two or more antennas**

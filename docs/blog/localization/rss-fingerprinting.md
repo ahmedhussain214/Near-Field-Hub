@@ -5,7 +5,7 @@ description: "Distance from received power with a path-loss model, why shadowing
 
 # Received Signal Strength and Fingerprinting
 
-<span class="nf-status ready">published</span> \&nbsp; :material-clock-outline: 5 min read \&nbsp; · \&nbsp; **Category:** Localization
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 5 min read &nbsp; · &nbsp; **Category:** Localization
 
 !!! abstract "In this post"
     - The **path-loss model** and converting power to distance

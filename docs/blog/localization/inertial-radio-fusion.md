@@ -5,7 +5,7 @@ description: "Why inertial navigation drifts, why radio fixes are noisy and spar
 
 # Fusing Inertial Sensors with Radio Positioning
 
-<span class="nf-status ready">published</span> \&nbsp; :material-clock-outline: 5 min read \&nbsp; · \&nbsp; **Category:** Localization
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 5 min read &nbsp; · &nbsp; **Category:** Localization
 
 !!! abstract "In this post"
     - **Inertial navigation**: smooth and fast, but drifting

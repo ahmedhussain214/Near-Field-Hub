@@ -34,7 +34,7 @@ one another, but each post states what it assumes, so you can also jump straight
 
     ---
 
-    Fundamentals of near-field sensing and integrated sensing & communication.
+    Radar from first principles (range equation, pulse compression, Doppler, MTI, CFAR, arrays, FMCW, STAP); near-field radar and transverse velocity; drones, vital signs and in-cabin sensing.
 
 -   :material-map-marker-radius:{ .lg .middle } **[Localization](localization/index.md)**
 
@@ -81,7 +81,24 @@ one another, but each post states what it assumes, so you can also jump straight
 | [Array Geometries](communication/array-geometries.md) | Communication | <span class="nf-status">outline</span> |
 | [Visibility Regions](communication/visibility-regions.md) | Communication | <span class="nf-status">outline</span> |
 | [Wideband Near Field](communication/wideband.md) | Communication | <span class="nf-status">outline</span> |
-| [Sensing Basics](sensing/basics.md) | Sensing | <span class="nf-status">outline</span> |
+| [What a Radar Measures](sensing/radar-introduction.md) | Sensing | <span class="nf-status ready">published</span> |
+| [The Radar Chain, End to End](sensing/radar-block-diagram.md) | Sensing | <span class="nf-status ready">published</span> |
+| [The Radar Range Equation](sensing/radar-range-equation.md) | Sensing | <span class="nf-status ready">published</span> |
+| [Pulses, PRF and Ambiguity](sensing/radar-waveforms-prf.md) | Sensing | <span class="nf-status ready">published</span> |
+| [The Receiver and IQ Demodulation](sensing/iq-demodulation.md) | Sensing | <span class="nf-status ready">published</span> |
+| [Pulse Compression and the Matched Filter](sensing/pulse-compression.md) | Sensing | <span class="nf-status ready">published</span> |
+| [Doppler Processing and the Range–Doppler Map](sensing/doppler-processing.md) | Sensing | <span class="nf-status ready">published</span> |
+| [Clutter and MTI Filtering](sensing/clutter-and-mti.md) | Sensing | <span class="nf-status ready">published</span> |
+| [CFAR Detection](sensing/cfar-detection.md) | Sensing | <span class="nf-status ready">published</span> |
+| [Angle Estimation with Arrays](sensing/angle-estimation.md) | Sensing | <span class="nf-status ready">published</span> |
+| [FMCW Radar](sensing/fmcw-radar.md) | Sensing | <span class="nf-status ready">published</span> |
+| [Space–Time Adaptive Processing (STAP)](sensing/stap.md) | Sensing | <span class="nf-status ready">published</span> |
+| [Near-Field Radar: Range from Wavefront Curvature](sensing/near-field-radar.md) | Sensing | <span class="nf-status ready">published</span> |
+| [Doppler Across the Aperture](sensing/doppler-across-aperture.md) | Sensing | <span class="nf-status ready">published</span> |
+| [Estimating Transverse Velocity](sensing/transverse-velocity.md) | Sensing | <span class="nf-status ready">published</span> |
+| [Drone Detection and Parameter Estimation](sensing/drone-sensing.md) | Sensing | <span class="nf-status ready">published</span> |
+| [Vital-Sign Monitoring with Radar](sensing/vital-signs.md) | Sensing | <span class="nf-status ready">published</span> |
+| [In-Cabin Sensing](sensing/in-cabin-sensing.md) | Sensing | <span class="nf-status ready">published</span> |
 | [Localization Basics: Measurements, Geometry and Resolution](localization/localization-basics.md) | Localization | <span class="nf-status ready">published</span> |
 | [Time of Arrival and Trilateration](localization/toa-trilateration.md) | Localization | <span class="nf-status ready">published</span> |
 | [TDoA and Multilateration](localization/tdoa-multilateration.md) | Localization | <span class="nf-status ready">published</span> |

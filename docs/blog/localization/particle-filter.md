@@ -5,7 +5,7 @@ description: "Tracking with nonlinear, ambiguous measurements: particles, weight
 
 # Particle Filters for Localization
 
-<span class="nf-status ready">published</span> \&nbsp; :material-clock-outline: 5 min read \&nbsp; · \&nbsp; **Category:** Localization
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 5 min read &nbsp; · &nbsp; **Category:** Localization
 
 !!! abstract "In this post"
     - Why Kalman filters struggle with **ambiguous** measurements (rings, mirror points)

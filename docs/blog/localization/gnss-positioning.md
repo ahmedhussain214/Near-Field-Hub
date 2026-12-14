@@ -5,7 +5,7 @@ description: "How satellite positioning solves for the receiver clock, and a com
 
 # GNSS and Positioning Systems
 
-<span class="nf-status ready">published</span> \&nbsp; :material-clock-outline: 6 min read \&nbsp; · \&nbsp; **Category:** Localization
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 6 min read &nbsp; · &nbsp; **Category:** Localization
 
 !!! abstract "In this post"
     - **Pseudoranges** and the receiver clock as an extra unknown

@@ -58,6 +58,7 @@ extra_javascript:
   - javascripts/nf-em.js
   - javascripts/nf-img.js
   - javascripts/nf-loc.js
+  - javascripts/nf-sens.js
 
 markdown_extensions:
   - abbr
@@ -133,7 +134,24 @@ nav:
           - Wideband Near Field: blog/communication/wideband.md
       - Sensing:
           - blog/sensing/index.md
-          - Sensing Basics: blog/sensing/basics.md
+          - "What a Radar Measures": blog/sensing/radar-introduction.md
+          - "The Radar Chain, End to End": blog/sensing/radar-block-diagram.md
+          - "The Radar Range Equation": blog/sensing/radar-range-equation.md
+          - "Pulses, PRF and Ambiguity": blog/sensing/radar-waveforms-prf.md
+          - "The Receiver and IQ Demodulation": blog/sensing/iq-demodulation.md
+          - "Pulse Compression and the Matched Filter": blog/sensing/pulse-compression.md
+          - "Doppler Processing and the Range–Doppler Map": blog/sensing/doppler-processing.md
+          - "Clutter and MTI Filtering": blog/sensing/clutter-and-mti.md
+          - "CFAR Detection": blog/sensing/cfar-detection.md
+          - "Angle Estimation with Arrays": blog/sensing/angle-estimation.md
+          - "FMCW Radar": blog/sensing/fmcw-radar.md
+          - "Space–Time Adaptive Processing (STAP)": blog/sensing/stap.md
+          - "Near-Field Radar: Range from Wavefront Curvature": blog/sensing/near-field-radar.md
+          - "Doppler Across the Aperture": blog/sensing/doppler-across-aperture.md
+          - "Estimating Transverse Velocity": blog/sensing/transverse-velocity.md
+          - "Drone Detection and Parameter Estimation": blog/sensing/drone-sensing.md
+          - "Vital-Sign Monitoring with Radar": blog/sensing/vital-signs.md
+          - "In-Cabin Sensing": blog/sensing/in-cabin-sensing.md
       - Localization:
           - blog/localization/index.md
           - Localization Basics: blog/localization/localization-basics.md

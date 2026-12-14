@@ -5,7 +5,7 @@ description: "Where single-anchor near-field localization can be used: indoor po
 
 # Near-Field Localization Applications
 
-<span class="nf-status ready">published</span> \&nbsp; :material-clock-outline: 4 min read \&nbsp; · \&nbsp; **Category:** Localization
+<span class="nf-status ready">published</span> &nbsp; :material-clock-outline: 4 min read &nbsp; · &nbsp; **Category:** Localization
 
 !!! abstract "In this post"
     A map of where near-field localization with a single large array is useful, and what each application needs.
