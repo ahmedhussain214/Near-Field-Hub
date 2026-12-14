@@ -49,7 +49,7 @@ Things to try:
 | 5G NR, 400 MHz (FR2) | 400 MHz | −81 dBm |
 | Sub-THz, 10 GHz | 10 GHz | −67 dBm |
 
-The signal side of this budget, path loss and antenna gains, is the subject of [Path Loss and the Link Budget](index.md) in Part 2.
+The signal side of this budget, path loss and antenna gains, is the subject of [Path Loss and the Link Budget](path-loss-link-budget.md) in Part 2.
 
 ??? note "The maths: SNR, Es/N0 and Eb/N0"
     With received power $P$, symbol rate $R_s = 1/T$ and $k$ bits per symbol ($R_b = kR_s$ for uncoded bits):

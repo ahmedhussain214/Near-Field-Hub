@@ -61,7 +61,7 @@ spread and Doppler.
     If $h\sim\mathcal{CN}(0, \sigma_h^2)$, the MMSE estimate shrinks the LS estimate toward zero by
     $\sigma_h^2/(\sigma_h^2 + N_0/N_p)$. With a time-varying channel $h_k = h_0 e^{j2\pi f_D kT}$, a preamble estimate taken at
     $k = 0$ is off by a phase $2\pi f_D kT$ at symbol $k$; pilots spaced $\Delta$ symbols apart track it if
-    $f_D T\,\Delta \ll 1$ (the [coherence time](index.md) must exceed the pilot spacing).
+    $f_D T\,\Delta \ll 1$ (the [coherence time](doppler-coherence-time.md) must exceed the pilot spacing).
 
 ## Further reading
 
@@ -71,4 +71,4 @@ spread and Doppler.
 
 ---
 
-:octicons-arrow-left-24: [Synchronization: Timing, Frequency and Phase](synchronization.md)
+:octicons-arrow-left-24: [Synchronization: Timing, Frequency and Phase](synchronization.md) &nbsp;·&nbsp; [Path Loss and the Link Budget](path-loss-link-budget.md) :octicons-arrow-right-24:

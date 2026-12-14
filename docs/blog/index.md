@@ -84,6 +84,12 @@ one another, but each post states what it assumes, so you can also jump straight
 | [Detection and Bit Error Rate](communication/detection-and-ber.md) | Communication | <span class="nf-status ready">published</span> |
 | [Synchronization: Timing, Frequency and Phase](communication/synchronization.md) | Communication | <span class="nf-status ready">published</span> |
 | [Channel Estimation and Equalization](communication/channel-estimation-equalization.md) | Communication | <span class="nf-status ready">published</span> |
+| [Path Loss and the Link Budget](communication/path-loss-link-budget.md) | Communication | <span class="nf-status ready">published</span> |
+| [Rayleigh and Rician Fading](communication/rayleigh-rician-fading.md) | Communication | <span class="nf-status ready">published</span> |
+| [Delay Spread and Coherence Bandwidth](communication/delay-spread-coherence-bandwidth.md) | Communication | <span class="nf-status ready">published</span> |
+| [Doppler Spread and Coherence Time](communication/doppler-coherence-time.md) | Communication | <span class="nf-status ready">published</span> |
+| [Clustered and Tapped-Delay-Line Models](communication/clustered-tdl-models.md) | Communication | <span class="nf-status ready">published</span> |
+| [MIMO Channel Models](communication/mimo-channel-models.md) | Communication | <span class="nf-status ready">published</span> |
 | [Regions & Boundaries](communication/regions-and-boundaries.md) | Communication | <span class="nf-status">outline</span> |
 | [Degrees of Freedom](communication/degrees-of-freedom.md) | Communication | <span class="nf-status">outline</span> |
 | [Near-Field Capacity](communication/capacity.md) | Communication | <span class="nf-status">outline</span> |

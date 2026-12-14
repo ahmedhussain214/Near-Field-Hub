@@ -17,9 +17,19 @@ arrays. Each post has an interactive demo; the maths sits in collapsible boxes.
 | 8 | [Synchronization: Timing, Frequency and Phase](synchronization.md) | <span class="nf-status ready">published</span> |
 | 9 | [Channel Estimation and Equalization](channel-estimation-equalization.md) | <span class="nf-status ready">published</span> |
 
+**Part 2: Wireless channel models**
+
+| # | Post | Status |
+|---|---|---|
+| 1 | [Path Loss and the Link Budget](path-loss-link-budget.md) | <span class="nf-status ready">published</span> |
+| 2 | [Rayleigh and Rician Fading](rayleigh-rician-fading.md) | <span class="nf-status ready">published</span> |
+| 3 | [Delay Spread and Coherence Bandwidth](delay-spread-coherence-bandwidth.md) | <span class="nf-status ready">published</span> |
+| 4 | [Doppler Spread and Coherence Time](doppler-coherence-time.md) | <span class="nf-status ready">published</span> |
+| 5 | [Clustered and Tapped-Delay-Line Models](clustered-tdl-models.md) | <span class="nf-status ready">published</span> |
+| 6 | [MIMO Channel Models](mimo-channel-models.md) | <span class="nf-status ready">published</span> |
+
 **Coming next**
 
-- **Part 2: Wireless channel models.** Path loss and the link budget, Rayleigh and Rician fading, delay spread and coherence bandwidth, Doppler and coherence time, tapped-delay-line and clustered models, MIMO channel models.
 - **Part 3: Core concepts.** ISI, OFDM, ICI, diversity, capacity, MIMO and the SVD, multiple access.
 - **Part 4: Massive MIMO.** TDD and reciprocity, how bits reach every antenna in multi-user MIMO, channel hardening, favorable propagation, precoders and combiners, pilot contamination, spectral efficiency.
 - **Part 5: Near-field models and boundaries.** Plane, uniform spherical and non-uniform spherical waves; λ/2π, the Fresnel distance, 1.2D, 2D, the Rayleigh distance and the EBRD.
