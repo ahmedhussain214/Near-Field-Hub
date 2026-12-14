@@ -88,6 +88,7 @@ one another, but each post states what it assumes, so you can also jump straight
 | [Rayleigh and Rician Fading](communication/rayleigh-rician-fading.md) | Communication | <span class="nf-status ready">published</span> |
 | [Delay Spread and Coherence Bandwidth](communication/delay-spread-coherence-bandwidth.md) | Communication | <span class="nf-status ready">published</span> |
 | [Doppler Spread and Coherence Time](communication/doppler-coherence-time.md) | Communication | <span class="nf-status ready">published</span> |
+| [Flat or Selective, Slow or Fast: The Four Fading Regimes](communication/fading-regimes.md) | Communication | <span class="nf-status ready">published</span> |
 | [Clustered and Tapped-Delay-Line Models](communication/clustered-tdl-models.md) | Communication | <span class="nf-status ready">published</span> |
 | [MIMO Channel Models](communication/mimo-channel-models.md) | Communication | <span class="nf-status ready">published</span> |
 | [Regions & Boundaries](communication/regions-and-boundaries.md) | Communication | <span class="nf-status">outline</span> |

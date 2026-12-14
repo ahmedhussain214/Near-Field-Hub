@@ -140,6 +140,7 @@ nav:
           - "Rayleigh and Rician Fading": blog/communication/rayleigh-rician-fading.md
           - "Delay Spread and Coherence Bandwidth": blog/communication/delay-spread-coherence-bandwidth.md
           - "Doppler Spread and Coherence Time": blog/communication/doppler-coherence-time.md
+          - "Flat or Selective, Slow or Fast: The Four Fading Regimes": blog/communication/fading-regimes.md
           - "Clustered and Tapped-Delay-Line Models": blog/communication/clustered-tdl-models.md
           - "MIMO Channel Models": blog/communication/mimo-channel-models.md
           - Regions & Boundaries: blog/communication/regions-and-boundaries.md

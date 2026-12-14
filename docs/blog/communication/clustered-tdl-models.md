@@ -90,4 +90,4 @@ extended there with spherical wavefronts and visibility regions (Parts 5 and 6).
 
 ---
 
-:octicons-arrow-left-24: [Doppler Spread and Coherence Time](doppler-coherence-time.md) &nbsp;·&nbsp; [MIMO Channel Models](mimo-channel-models.md) :octicons-arrow-right-24:
+:octicons-arrow-left-24: [Flat or Selective, Slow or Fast: The Four Fading Regimes](fading-regimes.md) &nbsp;·&nbsp; [MIMO Channel Models](mimo-channel-models.md) :octicons-arrow-right-24:

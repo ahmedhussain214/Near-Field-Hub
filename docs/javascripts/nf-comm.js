@@ -1447,11 +1447,121 @@
     vis(); onTheme(draw); draw();
   }
 
+  // ================================================================== C16. fading regimes: flat/selective x slow/fast, in one time-frequency picture
+  function regimesDemo(root) {
+    const W = 760, H = 500, NS = 12, NXg = 240, NYg = 96, LP = 48;
+    const st = { lb: 4, lds: Math.log10(300e-9), lfd: Math.log10(100), seed: 1, k: 0, run: true, acc: 0 };
+    const PRE = {
+      wifi: [Math.log10(20e6), Math.log10(50e-9), Math.log10(23)],
+      sub: [Math.log10(30e3), Math.log10(300e-9), Math.log10(200)],
+      nb: [Math.log10(200), Math.log10(1e-6), Math.log10(556)],
+      uw: [3, Math.log10(2e-3), 3]
+    };
+    const p0 = selectCtrl("Example", [["", "custom"], ["wifi", "Wi-Fi, 20 MHz, indoor walk"], ["sub", "One 5G OFDM subcarrier (30 kHz)"], ["nb", "200 Hz telemetry on a 300 km/h train"], ["uw", "Both at once: 1 kHz signal, 2 ms echoes, 1 kHz Doppler"]], v => {
+      if (!PRE[v]) return; [st.lb, st.lds, st.lfd] = PRE[v];
+      [[s0, st.lb], [s1, st.lds], [s2, st.lfd]].forEach(([s, x]) => { s.inp.value = x; s.inp.dispatchEvent(new Event("input")); });
+      p0.sel.value = v;
+    });
+    const s0 = sl("Signal bandwidth B (symbol time Ts = 1/B)", 2, 8, 0.01, st.lb, v => fmtHz(Math.pow(10, v)) + "  ·  Ts = " + fmtT(Math.pow(10, -v)), v => { st.lb = v; p0.sel.value = ""; regen(); });
+    const s1 = sl("Delay spread στ", -8, -2.5, 0.01, st.lds, v => fmtT(Math.pow(10, v)), v => { st.lds = v; p0.sel.value = ""; regen(); });
+    const s2 = sl("Maximum Doppler f_D", -1, 4, 0.01, st.lfd, v => fmtHz(Math.pow(10, v)), v => { st.lfd = v; p0.sel.value = ""; regen(); });
+    const b0 = button("New channel", () => { st.seed++; regen(); });
+    const b1 = button("Pause", () => { st.run = !st.run; b1.textContent = st.run ? "Pause" : "Play"; });
+    const { ctx, readout } = setup(root, W, H, [p0.row, s0.row, s1.row, s2.row, b0, b1],
+      "Left: the channel gain |H(t, f)|² over time and frequency, drawn in units of the signal itself: 12 symbols wide and two signal bandwidths tall. Each rectangle is one symbol: Ts long and B tall. The white one is the symbol being sent. Echo delays make |H| vary along frequency (stripes across the band); Doppler makes it vary along time. Right, top: |H|² across the band and across the duration of the current symbol. Right, bottom: where the link sits among the four regimes.");
+    const R0 = { x: 58, y: 34, w: 400, h: 300 }, Rf = { x: 528, y: 34, w: 205, h: 74 }, Rt = { x: 528, y: 140, w: 205, h: 74 }, Rm = { x: 528, y: 262, w: 205, h: 190 };
+    const off = document.createElement("canvas"); off.width = NXg; off.height = NYg;
+    let G = null;
+    function regen() {
+      const B = Math.pow(10, st.lb), Ts = 1 / B, ds = Math.pow(10, st.lds), fD = Math.pow(10, st.lfd);
+      const rn = rng(st.seed * 9173 + 5), tau = [], nu = [], ar = [], ai = []; let pt = 0;
+      for (let l = 0; l < LP; l++) {
+        const t = -ds * Math.log(1 - rn() * 0.9999), p = 1; tau.push(t); nu.push(fD * Math.cos(2 * Math.PI * rn()));
+        const a = Math.sqrt(0.5) * gauss(rn), b = Math.sqrt(0.5) * gauss(rn); ar.push(a); ai.push(b); pt += a * a + b * b;
+      }
+      const sc = 1 / Math.sqrt(pt); for (let l = 0; l < LP; l++) { ar[l] *= sc; ai[l] *= sc; }
+      const tspan = NS * Ts, fspan = 2 * B, Hd = new Float32Array(NXg * NYg);
+      const Hat = (t, f) => { let re = 0, im = 0; for (let l = 0; l < LP; l++) { const ph = 2 * Math.PI * (nu[l] * t - f * tau[l]), c = Math.cos(ph), s = Math.sin(ph); re += ar[l] * c - ai[l] * s; im += ar[l] * s + ai[l] * c; } return 10 * Math.log10(re * re + im * im + 1e-9); };
+      for (let i = 0; i < NXg; i++) for (let j = 0; j < NYg; j++) Hd[j * NXg + i] = Hat((i + 0.5) / NXg * tspan, fspan / 2 - (j + 0.5) / NYg * fspan);
+      const o = off.getContext("2d"), img = o.createImageData(NXg, NYg), d = img.data;
+      for (let q = 0; q < NXg * NYg; q++) { const c = parula((Hd[q] + 25) / 33); d[4 * q] = c[0]; d[4 * q + 1] = c[1]; d[4 * q + 2] = c[2]; d[4 * q + 3] = 255; }
+      o.putImageData(img, 0, 0);
+      G = { B, Ts, ds, fD, Bc: 1 / (5 * ds), Tc: 0.423 / fD, tspan, fspan, Hat };
+      draw();
+    }
+    function bar(x0, x1, y, c, t, clip) {
+      ctx.strokeStyle = c; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.moveTo(x0, y - 4); ctx.lineTo(x0, y + 4);
+      if (!clip) { ctx.moveTo(x1, y - 4); ctx.lineTo(x1, y + 4); } ctx.stroke();
+      if (clip) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x1 + 6, y); ctx.lineTo(x1, y - 4); ctx.lineTo(x1, y + 4); ctx.fill(); }
+    }
+    function draw() {
+      if (!G) return;
+      const T = theme(); frame(ctx, T, W, H);
+      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(off, R0.x, R0.y, R0.w, R0.h); ctx.restore();
+      ctx.strokeStyle = T.border; ctx.strokeRect(R0.x, R0.y, R0.w, R0.h);
+      const tw = R0.w / NS, yb0 = R0.y + R0.h / 4, yb1 = R0.y + 3 * R0.h / 4;
+      ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.lineWidth = 1;
+      for (let s = 0; s < NS; s++) ctx.strokeRect(R0.x + s * tw + 1, yb0, tw - 2, yb1 - yb0);
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.6; ctx.strokeRect(R0.x + st.k * tw + 1, yb0, tw - 2, yb1 - yb0);
+      label(ctx, T, "symbol " + (st.k + 1), R0.x + st.k * tw + tw / 2, yb0 - 5, "center", "#fff", "600 10.5px Inter, sans-serif");
+      ctx.fillStyle = T.muted; ctx.font = "10px Inter, sans-serif"; ctx.textAlign = "center";
+      for (let s = 0; s <= NS; s += 2) ctx.fillText(s + " Ts", R0.x + s * tw, R0.y + R0.h + 13);
+      ctx.textAlign = "right"; ctx.fillText("+B", R0.x - 5, R0.y + 4); ctx.fillText("+B/2", R0.x - 5, yb0 + 3); ctx.fillText("0", R0.x - 5, R0.y + R0.h / 2 + 3); ctx.fillText("−B/2", R0.x - 5, yb1 + 3); ctx.fillText("−B", R0.x - 5, R0.y + R0.h);
+      label(ctx, T, "time →", R0.x + R0.w / 2, R0.y + R0.h + 28, "center", T.fg, "11px Inter, sans-serif");
+      ctx.save(); ctx.translate(R0.x - 42, R0.y + R0.h / 2); ctx.rotate(-Math.PI / 2); label(ctx, T, "frequency →", 0, 0, "center", T.fg, "11px Inter, sans-serif"); ctx.restore();
+      title(ctx, T, "Channel |H(t, f)|² seen by the signal", R0.x, R0.y - 12);
+      // coherence scale bars
+      const tcW = G.Tc / G.tspan * R0.w, bcH = G.Bc / G.fspan * R0.h, yT = R0.y + R0.h + 44;
+      bar(R0.x, R0.x + Math.min(tcW, R0.w), yT, T.amber, "", tcW > R0.w);
+      label(ctx, T, "coherence time Tc = " + fmtT(G.Tc) + (tcW > R0.w ? " (longer than the picture)" : ""), R0.x, yT + 17, "left", T.amber);
+      const xB = R0.x + R0.w + 14, yc = R0.y + R0.h / 2;
+      ctx.strokeStyle = T.acc; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(xB, yc - Math.min(bcH, R0.h) / 2); ctx.lineTo(xB, yc + Math.min(bcH, R0.h) / 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(xB - 4, yc - Math.min(bcH, R0.h) / 2); ctx.lineTo(xB + 4, yc - Math.min(bcH, R0.h) / 2); ctx.moveTo(xB - 4, yc + Math.min(bcH, R0.h) / 2); ctx.lineTo(xB + 4, yc + Math.min(bcH, R0.h) / 2); ctx.stroke();
+      ctx.save(); ctx.translate(xB + 14, yc); ctx.rotate(-Math.PI / 2); label(ctx, T, "Bc = " + fmtHz(G.Bc) + (bcH > R0.h ? " (taller)" : ""), 0, 0, "center", T.acc); ctx.restore();
+      // inside the current symbol
+      const t0 = st.k * G.Ts, fs = [], hf = [], ts = [], ht = [];
+      for (let i = 0; i <= 80; i++) { const f = -G.B / 2 + G.B * i / 80; fs.push(f / G.B); hf.push(G.Hat(t0 + G.Ts / 2, f)); }
+      for (let i = 0; i <= 80; i++) { const t = t0 + G.Ts * i / 80; ts.push(i / 80); ht.push(G.Hat(t, 0)); }
+      const rngOf = a => Math.max(...a) - Math.min(...a), vf = rngOf(hf), vt = rngOf(ht);
+      [[Rf, fs, hf, -0.5, 0.5, "across the band (−B/2 … B/2)", T.acc, vf], [Rt, ts, ht, 0, 1, "across the symbol (0 … Ts)", T.amber, vt]].forEach(([R, x, y, a, b, t, c, v]) => {
+        ctx.fillStyle = T.panel; ctx.fillRect(R.x, R.y, R.w, R.h);
+        axes(ctx, T, R, a, b, -25, 10, "", "dB", { nx: 2, ny: 2, fx: () => "", fy: q => q, ylOff: 26 });
+        plotLines(ctx, R, x, [{ y, c, w: 2 }], a, b, -25, 10);
+        title(ctx, T, "|H|² " + t, R.x, R.y - 6);
+        label(ctx, T, "varies " + fmt(v, "dB"), R.x + R.w - 4, R.y + 12, "right", v > 3 ? T.H : T.muted, "600 10.5px Inter, sans-serif");
+      });
+      // regime map
+      const xr = Math.log10(G.B / G.Bc), yr = Math.log10(G.Ts / G.Tc), X0 = -3, X1 = 3, Y0 = -7, Y1 = 2;
+      ctx.fillStyle = T.panel; ctx.fillRect(Rm.x, Rm.y, Rm.w, Rm.h);
+      axes(ctx, T, Rm, X0, X1, Y0, Y1, "B / Bc", "Ts / Tc", { nx: 3, ny: 3, fx: logFmt, fy: logFmt, ylOff: 34 });
+      const xm = mapX(Rm, 0, X0, X1), ym = mapY(Rm, 0, Y0, Y1);
+      ctx.fillStyle = T.dark ? "rgba(255,123,138,.10)" : "rgba(194,24,91,.07)";
+      ctx.fillRect(xm, Rm.y, Rm.x + Rm.w - xm, Rm.h); ctx.fillRect(Rm.x, Rm.y, Rm.w, ym - Rm.y);
+      vline(ctx, Rm, xm, T.line, [4, 3], 1.2); hline(ctx, Rm, ym, T.line, [4, 3], 1.2);
+      const q = (t1, t2, x, y) => { label(ctx, T, t1, x, y, "center", T.muted, "600 10px Inter, sans-serif"); label(ctx, T, t2, x, y + 12, "center", T.muted, "10px Inter, sans-serif"); };
+      q("flat", "slow", (Rm.x + xm) / 2, (ym + Rm.y + Rm.h) / 2);
+      q("selective", "slow", (xm + Rm.x + Rm.w) / 2, (ym + Rm.y + Rm.h) / 2);
+      q("flat", "fast", (Rm.x + xm) / 2, (Rm.y + ym) / 2 - 4);
+      q("selective", "fast", (xm + Rm.x + Rm.w) / 2, (Rm.y + ym) / 2 - 4);
+      const px = mapX(Rm, Math.max(X0, Math.min(X1, xr)), X0, X1), py = mapY(Rm, Math.max(Y0, Math.min(Y1, yr)), Y0, Y1);
+      ctx.fillStyle = "#fff"; ctx.strokeStyle = T.fg; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px, py, 6, 0, 7); ctx.fill(); ctx.stroke();
+      title(ctx, T, "The four regimes", Rm.x, Rm.y - 8);
+      const fr = G.B < G.Bc ? "flat" : "frequency-selective", sr = G.Ts < G.Tc ? "slow" : "fast";
+      readout.innerHTML = `<table style="font-size:12px;margin:0 0 6px 0"><tr><th></th><th>signal</th><th>channel</th><th>ratio</th><th>verdict</th></tr>` +
+        `<tr><td>frequency</td><td>B = ${fmtHz(G.B)}</td><td>Bc ≈ 1/(5στ) = ${fmtHz(G.Bc)}</td><td>B/Bc = ${fmt(G.B / G.Bc)}</td><td><b>${fr}</b></td></tr>` +
+        `<tr><td>time</td><td>Ts = ${fmtT(G.Ts)}</td><td>Tc ≈ 0.423/f_D = ${fmtT(G.Tc)}</td><td>Ts/Tc = ${fmt(G.Ts / G.Tc)}</td><td><b>${sr}</b></td></tr></table>` +
+        `Delay spread στ = ${fmtT(G.ds)} (${fmt(G.ds / G.Ts)} symbols of echo), Doppler f_D = ${fmtHz(G.fD)} (f_D·Ts = ${fmt(G.fD * G.Ts)}). The link is <b>${fr} and ${sr}</b>.`;
+    }
+    let acc = 0;
+    runLoop(root, dt => { if (!st.run || !G) return; acc += dt; if (acc > 0.55) { acc = 0; st.k = (st.k + 1) % NS; draw(); } });
+    onTheme(draw); regen();
+  }
+
   // ------------------------------------------------------------------ bootstrap
   const DEMOS = {
     "c-chain": chainDemo, "c-coding": codingDemo, "c-mapping": mappingDemo, "c-pulse": pulseDemo, "c-iq": iqDemo2, "c-noise": noiseDemo,
     "c-detect": detectDemo, "c-sync": syncDemo, "c-chest": chestDemo,
-    "c-pathloss": pathlossDemo, "c-fading": fadingDemo, "c-delay": delayDemo, "c-doppler": dopplerDemo, "c-tdl": svDemo, "c-mimoch": mimoChDemo
+    "c-pathloss": pathlossDemo, "c-fading": fadingDemo, "c-delay": delayDemo, "c-doppler": dopplerDemo, "c-tdl": svDemo, "c-mimoch": mimoChDemo, "c-regimes": regimesDemo
   };
   function init() {
     document.querySelectorAll(".nf-demo:not([data-ready])").forEach(root => {

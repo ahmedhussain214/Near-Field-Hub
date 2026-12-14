@@ -96,4 +96,4 @@ Delay spread and Doppler spread are mirror images:
 
 ---
 
-:octicons-arrow-left-24: [Delay Spread and Coherence Bandwidth](delay-spread-coherence-bandwidth.md) &nbsp;·&nbsp; [Clustered and Tapped-Delay-Line Models](clustered-tdl-models.md) :octicons-arrow-right-24:
+:octicons-arrow-left-24: [Delay Spread and Coherence Bandwidth](delay-spread-coherence-bandwidth.md) &nbsp;·&nbsp; [Flat or Selective, Slow or Fast: The Four Fading Regimes](fading-regimes.md) :octicons-arrow-right-24:

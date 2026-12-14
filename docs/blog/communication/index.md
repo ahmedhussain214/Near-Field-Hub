@@ -25,8 +25,9 @@ arrays. Each post has an interactive demo; the maths sits in collapsible boxes.
 | 2 | [Rayleigh and Rician Fading](rayleigh-rician-fading.md) | <span class="nf-status ready">published</span> |
 | 3 | [Delay Spread and Coherence Bandwidth](delay-spread-coherence-bandwidth.md) | <span class="nf-status ready">published</span> |
 | 4 | [Doppler Spread and Coherence Time](doppler-coherence-time.md) | <span class="nf-status ready">published</span> |
-| 5 | [Clustered and Tapped-Delay-Line Models](clustered-tdl-models.md) | <span class="nf-status ready">published</span> |
-| 6 | [MIMO Channel Models](mimo-channel-models.md) | <span class="nf-status ready">published</span> |
+| 5 | [Flat or Selective, Slow or Fast: The Four Fading Regimes](fading-regimes.md) | <span class="nf-status ready">published</span> |
+| 6 | [Clustered and Tapped-Delay-Line Models](clustered-tdl-models.md) | <span class="nf-status ready">published</span> |
+| 7 | [MIMO Channel Models](mimo-channel-models.md) | <span class="nf-status ready">published</span> |
 
 **Coming next**
 
