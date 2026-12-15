@@ -15,6 +15,7 @@ copyright: Copyright &copy; 2026 Near-Field Hub contributors
 
 theme:
   name: material
+  custom_dir: overrides
   language: en
   icon:
     logo: material/broadcast
