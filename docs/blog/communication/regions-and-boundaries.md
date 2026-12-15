@@ -69,4 +69,4 @@ spatial streams of a line-of-sight link falls to one is close to $D_tD_r/\lambda
 
 ---
 
-:octicons-arrow-left-24: [The EBRD: Where Beamfocusing Ends](ebrd.md)
+:octicons-arrow-left-24: [The EBRD: Where Beamfocusing Ends](ebrd.md) &nbsp;·&nbsp; [Single-User Degrees of Freedom: A Spherical Wave Is a Sum of Plane Waves](degrees-of-freedom.md) :octicons-arrow-right-24:

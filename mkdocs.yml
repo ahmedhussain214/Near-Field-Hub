@@ -165,8 +165,12 @@ nav:
           - "The Rayleigh Distance and the Effective Rayleigh Distance": blog/communication/rayleigh-distance.md
           - "The EBRD: Where Beamfocusing Ends": blog/communication/ebrd.md
           - "Near-Field Boundaries at a Glance": blog/communication/regions-and-boundaries.md
-          - Degrees of Freedom: blog/communication/degrees-of-freedom.md
-          - Near-Field Capacity: blog/communication/capacity.md
+          - "Single-User Degrees of Freedom: A Spherical Wave Is a Sum of Plane Waves": blog/communication/degrees-of-freedom.md
+          - "Near-Field Line-of-Sight MIMO: Rank, Streams and Capacity": blog/communication/capacity.md
+          - "Angle Versus Range Multiplexing (LDMA)": blog/communication/range-multiplexing.md
+          - "The Polar Codebook: Sampling Angle and Distance": blog/communication/polar-codebook.md
+          - "Near-Field Channel Estimation with a Hybrid Array": blog/communication/near-field-channel-estimation.md
+          - "Near-Field Beam Training with a Far-Field Sweep (CI-DFT)": blog/communication/near-field-beam-training.md
           - Array Geometries: blog/communication/array-geometries.md
           - Visibility Regions: blog/communication/visibility-regions.md
           - Wideband Near Field: blog/communication/wideband.md

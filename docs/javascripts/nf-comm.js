@@ -2995,6 +2995,424 @@
     }
     upd(); onTheme(upd);
   }
+  // ================================================================== Part 6 helpers
+  // unit-modulus near-field response exp(-jk(r_n - r)); r = Infinity gives the plane wave exp(jk y sin th)
+  function nfVec(y, k, r, th) {
+    const N = y.length, re = new Float64Array(N), im = new Float64Array(N), s = Math.sin(th);
+    for (let n = 0; n < N; n++) {
+      const p = isFinite(r) ? -k * (Math.sqrt(r * r + y[n] * y[n] - 2 * r * y[n] * s) - r) : k * y[n] * s;
+      re[n] = Math.cos(p); im[n] = Math.sin(p);
+    }
+    return [re, im];
+  }
+  const g2 = (a, b) => { const [r, i] = cdot(a[0], a[1], b[0], b[1]); return r * r + i * i; };   // |a^H b|^2
+  const ebrdOf = (D, lam, th) => Math.PI * D * D * Math.cos(th) ** 2 / (10.92 * lam);
+  // polar codebook of a ULA: DFT angles with |u| <= umax; per angle, ranges from 2D to the EBRD with 3 dB beam-depth spacing, plus one far-field codeword
+  function polarBook(N, lam, umax, os) {
+    os = os || 1;
+    const d = lam / 2, D = N * d, out = [];
+    for (let m = 0; m < os * N; m++) {
+      const u = -1 + 2 * m / (os * N); if (Math.abs(u) > umax) continue;
+      const th = Math.asin(u), E = ebrdOf(D, lam, th);
+      let inv = 1 / (2 * D) - 1 / E, j = 0;
+      while (inv - 1 / E > 0) { out.push({ m, u, th, r: 1 / inv, j }); inv -= 2 / (os * E); j++; }
+      out.push({ m, u, th, r: Infinity, j });
+    }
+    return out;
+  }
+  const dftU = (N, umax) => { const o = []; for (let m = 0; m < N; m++) { const u = -1 + 2 * m / N; if (Math.abs(u) <= umax) o.push(u); } return o; };
+
+  // ================================================================== C39. single-user degrees of freedom in beamspace
+  function dofDemo(root) {
+    const W = 760, H = 420, st = { f: 28e9, N: 256, th: 0, u: 0.12 };
+    const p0 = selectCtrl("Carrier", BANDS, v => { st.f = +v * 1e9; upd(); }); p0.sel.value = "28";
+    const s0 = sl("Antennas N (λ/2 ULA)", 64, 512, 64, st.N, v => String(v), v => { st.N = v; upd(); });
+    const s1 = sl("User angle θ", -60, 60, 1, st.th, v => v + "°", v => { st.th = v; upd(); });
+    const s2 = sl("User distance (1.2D … 2 d_F)", 0, 1, 0.002, st.u, () => "", v => { st.u = v; upd(); });
+    const { ctx, readout } = setup(root, W, H, [p0.row, s0.row, s1.row, s2.row],
+      "Left: the gain each orthogonal DFT beam (a plane wave) collects from one near-field user. Beams within 3 dB of the strongest (teal) are the effective spatial degrees of freedom: separate plane waves the array can tell apart. Right: their number against distance, counted (solid) and from the rule D²cos²θ/(λr) (dashed).");
+    const R0 = { x: 58, y: 34, w: 330, h: 320 }, R1 = { x: 452, y: 34, w: 280, h: 320 };
+    function count(y, k, N, r, th, us) {
+      const h = nfVec(y, k, r, th), g = us.map(u => g2(nfVec(y, k, Infinity, Math.asin(u)), h) / (N * N));
+      const mx = Math.max(...g); return { g, mx, n: g.filter(v => v >= mx / 2).length };
+    }
+    function upd() {
+      const T = theme(), lam = C0 / st.f, k = 2 * Math.PI / lam, N = st.N, D = N * lam / 2, dF = 2 * D * D / lam, th = st.th * Math.PI / 180, y = ulaPos(N, lam / 2);
+      const rmin = 1.2 * D, rmax = 2 * dF, r = rmin * Math.pow(rmax / rmin, st.u), us = dftU(N, 1);
+      s2.out.textContent = fmtL(r);
+      frame(ctx, T, W, H);
+      const c = count(y, k, N, r, th, us), s = Math.sin(th), w = Math.min(1, Math.max(10 / N, 0.8 * D * Math.cos(th) ** 2 / r + 6 / N));
+      const u0 = Math.max(-1, s - w), u1 = Math.min(1, s + w);
+      axes(ctx, T, R0, u0, u1, -25, 1, "beam direction u = sin θ of each DFT beam", "beam gain (dB)", { nx: 4, ny: 5, fx: v => v.toFixed(2) });
+      hline(ctx, R0, mapY(R0, -3, -25, 1), T.H, [4, 3]);
+      ctx.save(); ctx.beginPath(); ctx.rect(R0.x, R0.y, R0.w, R0.h); ctx.clip();
+      us.forEach((u, i) => {
+        if (u < u0 || u > u1) return; const dbv = 10 * Math.log10(c.g[i] / c.mx + 1e-9), X = mapX(R0, u, u0, u1);
+        ctx.strokeStyle = c.g[i] >= c.mx / 2 ? T.acc : T.line; ctx.lineWidth = c.g[i] >= c.mx / 2 ? 2.4 : 1.2;
+        ctx.beginPath(); ctx.moveTo(X, R0.y + R0.h); ctx.lineTo(X, mapY(R0, Math.max(-25, dbv), -25, 1)); ctx.stroke();
+      });
+      ctx.restore();
+      mark(ctx, T, R0, mapX(R0, s, u0, u1), T.H, "user", 0);
+      title(ctx, T, c.n + " DFT beam" + (c.n > 1 ? "s" : "") + " within 3 dB at " + fmtL(r), R0.x, R0.y - 10);
+      // EDoF vs distance
+      const L0 = Math.log10(rmin), L1 = Math.log10(rmax), xs = [], ns = [], th2 = [];
+      for (let i = 0; i <= 48; i++) { const L = L0 + (L1 - L0) * i / 48, rr = Math.pow(10, L); xs.push(L); ns.push(count(y, k, N, rr, th, us).n); th2.push(Math.max(1, D * D * Math.cos(th) ** 2 / (lam * rr))); }
+      const top = Math.max(...ns, ...th2) * 1.1;
+      logAx(ctx, T, R1, L0, L1, 0, top, "user distance", "effective DoF", { ny: 4, fy: v => v.toFixed(0) });
+      mark(ctx, T, R1, mapX(R1, Math.log10(2 * D), L0, L1), T.violet, "2D", 0);
+      mark(ctx, T, R1, mapX(R1, Math.log10(ebrdOf(D, lam, th)), L0, L1), T.H, "EBRD", 1);
+      mark(ctx, T, R1, mapX(R1, Math.log10(dF), L0, L1), T.fg, "d_F", 0);
+      mark(ctx, T, R1, mapX(R1, Math.log10(r), L0, L1), T.fg, "", 0, [1, 0]);
+      plotLines(ctx, R1, xs, [{ y: th2, c: T.amber, w: 1.6, dash: [6, 4] }, { y: ns, c: T.acc, w: 2.4 }], L0, L1, 0, top);
+      title(ctx, T, "Effective DoF vs distance", R1.x, R1.y - 10);
+      readout.innerHTML = `D = ${fmtL(D)}, d_F = ${fmtL(dF)}, EBRD = ${fmtL(ebrdOf(D, lam, th))}. At ${fmtL(r)} and θ = ${st.th}°: <b>${c.n}</b> DFT beams within 3 dB ` +
+        `(rule D²cos²θ/(λr) = ${fmt(D * D * Math.cos(th) ** 2 / (lam * r))}). The strongest single beam collects <b>${fmt(10 * Math.log10(c.mx), "dB")}</b> relative to a beam focused on the user.`;
+    }
+    upd(); onTheme(upd);
+  }
+
+  // ================================================================== C40. line-of-sight MIMO between two arrays
+  function losMimoDemo(root) {
+    const W = 760, H = 430, lam = C0 / 28e9, k = 2 * Math.PI / lam, st = { nt: 8, nr: 32, sp: 0.5, lr: -0.6, snr: 20 };
+    const s0 = sl("Transmit antennas", 2, 16, 1, st.nt, v => String(v), v => { st.nt = v; upd(); });
+    const s1 = sl("Receive antennas", 2, 64, 1, st.nr, v => String(v), v => { st.nr = v; upd(); });
+    const s2 = sl("Element spacing (both arrays)", -0.301, 1, 0.001, Math.log10(st.sp), v => fmt(Math.pow(10, v)) + " λ", v => { st.sp = Math.pow(10, v); upd(); });
+    const s3 = sl("Distance r / (D_t D_r / λ)", -2.5, 0.7, 0.005, st.lr, v => fmt(Math.pow(10, v)), v => { st.lr = v; upd(); });
+    const s4 = sl("SNR", -10, 40, 1, st.snr, v => v + " dB", v => { st.snr = v; upd(); });
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, s3.row, s4.row],
+      "Two parallel linear arrays face each other in free space at 28 GHz. Left: the eigenvalues of HᴴH (the power gains of the spatial streams) relative to the strongest. Right, top: the effective number of streams (Σλ)²/Σλ² against distance, with the rule D_t D_r/(λr). Right, bottom: capacity with water-filling against distance, and the single-stream (beamforming) capacity.");
+    const R0 = { x: 58, y: 34, w: 300, h: 340 }, R1 = { x: 452, y: 34, w: 280, h: 140 }, R2 = { x: 452, y: 234, w: 280, h: 140 };
+    function eig(r) {
+      const yt = ulaPos(st.nt, st.sp * lam), yr = ulaPos(st.nr, st.sp * lam), n = Math.min(st.nt, st.nr), big = st.nt <= st.nr;
+      const Hr = new Float64Array(st.nr * st.nt), Hi = new Float64Array(st.nr * st.nt);
+      for (let a = 0; a < st.nr; a++) for (let b = 0; b < st.nt; b++) { const dd = Math.sqrt(r * r + (yr[a] - yt[b]) ** 2), p = -k * (dd - r); Hr[a * st.nt + b] = Math.cos(p); Hi[a * st.nt + b] = Math.sin(p); }
+      const Gr = new Float64Array(n * n), Gi = new Float64Array(n * n);
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        let sr = 0, si = 0;
+        if (big) for (let a = 0; a < st.nr; a++) { const ar = Hr[a * st.nt + i], ai = -Hi[a * st.nt + i], br = Hr[a * st.nt + j], bi = Hi[a * st.nt + j]; sr += ar * br - ai * bi; si += ar * bi + ai * br; }
+        else for (let b = 0; b < st.nt; b++) { const ar = Hr[i * st.nt + b], ai = Hi[i * st.nt + b], br = Hr[j * st.nt + b], bi = -Hi[j * st.nt + b]; sr += ar * br - ai * bi; si += ar * bi + ai * br; }
+        Gr[i * n + j] = sr; Gi[i * n + j] = si;
+      }
+      return hermEigs(Gr, Gi, n);
+    }
+    function wfCap(l, P) {
+      const g = l.filter(v => v > 1e-12).sort((a, b) => b - a);
+      for (let m = g.length; m >= 1; m--) { let s = 0; for (let i = 0; i < m; i++) s += 1 / g[i]; const mu = (P + s) / m; if (mu > 1 / g[m - 1]) { let c = 0; for (let i = 0; i < m; i++) c += Math.log2(mu * g[i]); return c; } }
+      return 0;
+    }
+    const edof = l => { let a = 0, b = 0; for (const v of l) { a += v; b += v * v; } return a * a / b; };
+    function upd() {
+      const T = theme(), Dt = st.nt * st.sp * lam, Dr = st.nr * st.sp * lam, R = Dt * Dr / lam, r = R * Math.pow(10, st.lr), P = Math.pow(10, st.snr / 10);
+      const l = eig(r), mx = Math.max(...l), n = l.length;
+      frame(ctx, T, W, H);
+      axes(ctx, T, R0, 0, n, -40, 2, "stream index", "eigenvalue (dB rel. strongest)", { nx: Math.min(n, 8), ny: 6, fx: v => v === 0 ? "" : String(v) });
+      const bw = R0.w / n;
+      l.forEach((v, i) => { const dbv = Math.max(-40, 10 * Math.log10(v / mx + 1e-12)); ctx.fillStyle = dbv > -10 ? T.acc : T.line; const Y = mapY(R0, dbv, -40, 2); ctx.fillRect(R0.x + i * bw + bw * 0.15, Y, bw * 0.7, R0.y + R0.h - Y); });
+      title(ctx, T, "Stream gains at r = " + fmtL(r), R0.x, R0.y - 10);
+      const L0 = -2.5, L1 = 0.7, xs = [], es = [], rule = [], cw = [], c1 = [];
+      for (let i = 0; i <= 40; i++) {
+        const L = L0 + (L1 - L0) * i / 40, rr = R * Math.pow(10, L), ll = eig(rr);
+        xs.push(L); es.push(edof(ll)); rule.push(Math.min(n, Math.max(1, 1 / Math.pow(10, L)))); cw.push(wfCap(ll, P)); c1.push(Math.log2(1 + P * Math.max(...ll)));
+      }
+      const top = n * 1.1;
+      logAx(ctx, T, R1, L0, L1, 0, top, "", "effective streams", { lx: v => logFmt(v), ny: 4, fy: v => v.toFixed(0) });
+      mark(ctx, T, R1, mapX(R1, 0, L0, L1), T.H, "D_tD_r/λ", 0);
+      mark(ctx, T, R1, mapX(R1, st.lr, L0, L1), T.fg, "", 0, [1, 0]);
+      plotLines(ctx, R1, xs, [{ y: rule, c: T.amber, w: 1.6, dash: [6, 4] }, { y: es, c: T.acc, w: 2.4 }], L0, L1, 0, top);
+      title(ctx, T, "Effective number of streams vs r", R1.x, R1.y - 10);
+      const cm = Math.max(...cw) * 1.1;
+      logAx(ctx, T, R2, L0, L1, 0, cm, "distance r / (D_t D_r / λ)", "bit/s/Hz", { lx: v => logFmt(v), ny: 4, fy: v => v.toFixed(0) });
+      mark(ctx, T, R2, mapX(R2, st.lr, L0, L1), T.fg, "", 0, [1, 0]);
+      plotLines(ctx, R2, xs, [{ y: c1, c: T.E, w: 2, dash: [6, 4] }, { y: cw, c: T.acc, w: 2.4 }], L0, L1, 0, cm);
+      legend(ctx, T, R2.x + R2.w - 120, R2.y + 16, [[T.acc, "all streams", "line"], [T.E, "one stream", "line"]]);
+      title(ctx, T, "Capacity at " + st.snr + " dB", R2.x, R2.y - 10);
+      readout.innerHTML = `D_t = ${fmtL(Dt)}, D_r = ${fmtL(Dr)}, D_tD_r/λ = <b>${fmtL(R)}</b>; Rayleigh distance of the larger array ${fmtL(2 * Math.max(Dt, Dr) ** 2 / lam)}. ` +
+        `At ${fmtL(r)}: <b>${fmt(edof(l))}</b> effective streams (rule ${fmt(Math.min(n, Math.max(1, R / r)))}), capacity <b>${fmt(wfCap(l, P), "bit/s/Hz")}</b> against ${fmt(Math.log2(1 + P * mx), "bit/s/Hz")} for a single beam.`;
+    }
+    upd(); onTheme(upd);
+  }
+
+  // ================================================================== C41. angle versus range multiplexing (LDMA)
+  function ldmaDemo(root) {
+    const W = 760, H = 430, lam = C0 / 15e9, k = 2 * Math.PI / lam, st = { N: 129, K: 4, mode: "range", th: 0, snr: 10, pre: "zf" };
+    const s0 = sl("Antennas N (λ/2 ULA, 15 GHz)", 33, 257, 32, st.N, v => String(v) + "  (D = " + fmtL(v * lam / 2) + ")", v => { st.N = v; upd(); });
+    const s1 = sl("Users K", 2, 8, 1, st.K, v => String(v), v => { st.K = v; upd(); });
+    const p0 = selectCtrl("Users placed", [["range", "same angle, spread in range"], ["angle", "same range, spread in angle"]], v => { st.mode = v; upd(); });
+    const s2 = sl("Common angle θ (range mode)", -60, 60, 1, st.th, v => v + "°", v => { st.th = v; upd(); });
+    const p1 = selectCtrl("Precoder", [["zf", "regularised zero forcing"], ["mrt", "maximum ratio"]], v => { st.pre = v; upd(); });
+    const s3 = sl("Transmit SNR per user", -10, 30, 1, st.snr, v => v + " dB", v => { st.snr = v; upd(); });
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, p0.row, s2.row, p1.row, s3.row],
+      "Left: the gain of each user's beam along the line on which the users sit (range mode: along the beam axis; angle mode: across angles at a fixed range), with the users marked. Users in range are placed one 3 dB beam depth apart, starting at 2D. Right: each user's rate when the base station uses the exact near-field channels (teal) or plane-wave (far-field) models of them (blue).");
+    const R0 = { x: 58, y: 34, w: 360, h: 330 }, R1 = { x: 480, y: 34, w: 252, h: 330 };
+    function chanMat(y, users) {
+      const N = y.length, K = users.length, Hr = new Float64Array(N * K), Hi = new Float64Array(N * K);
+      users.forEach((us, j) => { const [a, b] = nfVec(y, k, us.r, us.th); for (let n = 0; n < N; n++) { Hr[n * K + j] = a[n]; Hi[n * K + j] = b[n]; } });
+      return [Hr, Hi];
+    }
+    function upd() {
+      const T = theme(), N = st.N, K = st.K, D = N * lam / 2, dF = 2 * D * D / lam, y = ulaPos(N, lam / 2), P = K * Math.pow(10, st.snr / 10);
+      const users = [];
+      let bins = 0;
+      if (st.mode === "range") {
+        const th = st.th * Math.PI / 180, E = ebrdOf(D, lam, th);
+        let inv = 1 / (2 * D) - 1 / E;
+        for (let j = 0; j < K; j++) { if (inv - 1 / E > 0) { users.push({ r: 1 / inv, th }); bins++; } else users.push({ r: E * (1.5 + j), th }); inv -= 2 / E; }
+      } else {
+        const r = 0.367 * dF;
+        for (let j = 0; j < K; j++) users.push({ r, th: Math.asin((j - (K - 1) / 2) * 2 / N) });
+      }
+      const [Hr, Hi] = chanMat(y, users), [Fr, Fi] = chanMat(y, users.map(u => ({ r: Infinity, th: u.th })));
+      const pre = st.pre === "zf" ? "rzf" : st.pre, preF = pre;
+      const [Wr, Wi] = precoder(Hr, Hi, N, K, pre, P), [Vr, Vi] = precoder(Fr, Fi, N, K, preF, P);
+      const sN = dlSinr(Hr, Hi, Wr, Wi, N, K, P).sinr, sF = dlSinr(Hr, Hi, Vr, Vi, N, K, P).sinr;
+      const rN = sN.map(v => Math.log2(1 + v)), rF = sF.map(v => Math.log2(1 + v)), sum = a => a.reduce((x, z) => x + z, 0);
+      frame(ctx, T, W, H);
+      const cols = UCOL(T);
+      // beam cuts
+      const col = (Ar, Ai, j) => { const re = new Float64Array(N), im = new Float64Array(N); let nn = 0; for (let n = 0; n < N; n++) { re[n] = Ar[n * K + j]; im[n] = Ai[n * K + j]; nn += re[n] ** 2 + im[n] ** 2; } nn = Math.sqrt(nn); for (let n = 0; n < N; n++) { re[n] /= nn; im[n] /= nn; } return [re, im]; };
+      const xs = [], curves = [];
+      if (st.mode === "range") {
+        const L0 = Math.log10(1.5 * D), L1 = Math.log10(2 * dF);
+        for (let i = 0; i <= 160; i++) xs.push(L0 + (L1 - L0) * i / 160);
+        for (let j = 0; j < K; j++) { const w = col(Wr, Wi, j); curves.push({ y: xs.map(L => 10 * Math.log10(g2(w, nfVec(y, k, Math.pow(10, L), users[0].th)) / N + 1e-9)), c: cols[j % cols.length], w: 1.8 }); }
+        logAx(ctx, T, R0, L0, L1, -25, 1, "distance along the beam", "gain (dB)", { ny: 5 });
+        plotLines(ctx, R0, xs, curves, L0, L1, -25, 1);
+        users.forEach((u, j) => mark(ctx, T, R0, mapX(R0, Math.log10(u.r), L0, L1), cols[j % cols.length], "", 0, [2, 2]));
+        mark(ctx, T, R0, mapX(R0, Math.log10(ebrdOf(D, lam, users[0].th)), L0, L1), T.H, "EBRD", 0);
+        title(ctx, T, "Each user's beam along the common direction", R0.x, R0.y - 10);
+      } else {
+        const r = users[0].r, ua = -K / N * 1.6, ub = K / N * 1.6;
+        for (let i = 0; i <= 160; i++) xs.push(ua + (ub - ua) * i / 160);
+        for (let j = 0; j < K; j++) { const w = col(Wr, Wi, j); curves.push({ y: xs.map(u => 10 * Math.log10(g2(w, nfVec(y, k, r, Math.asin(u))) / N + 1e-9)), c: cols[j % cols.length], w: 1.8 }); }
+        axes(ctx, T, R0, ua, ub, -25, 1, "sin θ at r = " + fmtL(r), "gain (dB)", { nx: 4, ny: 5, fx: v => v.toFixed(3) });
+        plotLines(ctx, R0, xs, curves, ua, ub, -25, 1);
+        users.forEach((u, j) => mark(ctx, T, R0, mapX(R0, Math.sin(u.th), ua, ub), cols[j % cols.length], "", 0, [2, 2]));
+        title(ctx, T, "Each user's beam across angle", R0.x, R0.y - 10);
+      }
+      hline(ctx, R0, mapY(R0, -3, -25, 1), T.line, [4, 3]);
+      // rates
+      const top = Math.max(1, ...rN, ...rF) * 1.15, bw = R1.w / K;
+      axes(ctx, T, R1, 0, K, 0, top, "user", "rate (bit/s/Hz)", { nx: K, ny: 4, fx: v => v === 0 ? "" : String(v), fy: v => v.toFixed(0) });
+      for (let j = 0; j < K; j++) {
+        const x = R1.x + j * bw;
+        ctx.fillStyle = T.acc; ctx.fillRect(x + bw * 0.12, mapY(R1, rN[j], 0, top), bw * 0.36, R1.y + R1.h - mapY(R1, rN[j], 0, top));
+        ctx.fillStyle = T.E; ctx.fillRect(x + bw * 0.52, mapY(R1, rF[j], 0, top), bw * 0.36, R1.y + R1.h - mapY(R1, rF[j], 0, top));
+      }
+      legend(ctx, T, R1.x + 8, R1.y + 16, [[T.acc, "near-field model: " + fmt(sum(rN)), ""], [T.E, "far-field model: " + fmt(sum(rF)), ""]]);
+      title(ctx, T, "Per-user rate (sum in legend)", R1.x, R1.y - 10);
+      const binsTot = st.mode === "range" ? (function () { const E = ebrdOf(D, lam, st.th * Math.PI / 180); let c = 0, inv = 1 / (2 * D) - 1 / E; while (inv - 1 / E > 0) { c++; inv -= 2 / E; } return c; })() : 0;
+      readout.innerHTML = (st.mode === "range" ? `Range bins of one 3 dB beam depth between 2D and the EBRD at θ = ${st.th}°: <b>${binsTot}</b>` + (K > binsTot ? ` (fewer than the ${K} users: the extra users sit beyond the EBRD)` : "") + `. ` :
+        `Users ${fmt(2 / N, "")} apart in sin θ (one DFT beam) at ${fmtL(users[0].r)} = 0.367 d_F, where plane waves are already a good model. `) +
+        `Sum rate with ${st.pre === "zf" ? "regularised zero forcing" : "maximum ratio"} built from the exact channels: <b>${fmt(sum(rN), "bit/s/Hz")}</b>; built from plane-wave models of the same users: <b>${fmt(sum(rF), "bit/s/Hz")}</b>.`;
+    }
+    upd(); onTheme(upd);
+  }
+  // ================================================================== C42. the polar codebook: angles from the DFT grid, ranges one beam depth apart
+  function polarDemo(root) {
+    const W = 760, H = 430, st = { f: 28e9, N: 256, th: 0 };
+    const p0 = selectCtrl("Carrier", BANDS, v => { st.f = +v * 1e9; upd(); }); p0.sel.value = "28";
+    const s0 = sl("Antennas N (λ/2 ULA)", 64, 512, 64, st.N, v => String(v), v => { st.N = v; upd(); });
+    const s1 = sl("Show the range cut at θ", -60, 60, 1, st.th, v => v + "°", v => { st.th = v; upd(); });
+    const { ctx, readout } = setup(root, W, H, [p0.row, s0.row, s1.row],
+      "Left: every codeword of the polar codebook over angle (±60°) and distance (log scale). Angles come from the DFT grid; at each angle the distances start at 2D and step outward by one 3 dB beam depth until the EBRD (red curve), followed by a single far-field codeword (top row). Right: the gain of the codewords at one angle along the beam: neighbouring beams cross at −3 dB, so they tile the range axis without gaps.");
+    const R0 = { x: 58, y: 34, w: 340, h: 330 }, R1 = { x: 462, y: 34, w: 270, h: 330 };
+    function upd() {
+      const T = theme(), lam = C0 / st.f, k = 2 * Math.PI / lam, N = st.N, D = N * lam / 2, dF = 2 * D * D / lam, y = ulaPos(N, lam / 2);
+      const book = polarBook(N, lam, Math.sin(Math.PI / 3)), Y0 = Math.log10(1.5 * D), Y1 = Math.log10(dF * 1.5);
+      frame(ctx, T, W, H);
+      ctx.fillStyle = T.panel; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
+      axes(ctx, T, R0, -60, 60, Y0, Y1, "angle θ (°)", "distance", { nx: 4, ny: Math.max(2, Math.round(Y1 - Y0)), fy: v => Math.abs(v - Math.round(v)) < 1e-6 ? fmtL(Math.pow(10, v)) : "" });
+      const crv = (fn, c, dash) => { ctx.save(); ctx.beginPath(); ctx.rect(R0.x, R0.y, R0.w, R0.h); ctx.clip(); ctx.strokeStyle = c; ctx.lineWidth = 1.8; ctx.setLineDash(dash || []); ctx.beginPath(); for (let i = 0; i <= 120; i++) { const t = -60 + i, X = mapX(R0, t, -60, 60), Yp = mapY(R0, Math.log10(fn(t * Math.PI / 180)), Y0, Y1); i ? ctx.lineTo(X, Yp) : ctx.moveTo(X, Yp); } ctx.stroke(); ctx.restore(); };
+      crv(t => ebrdOf(D, lam, t), T.H); crv(() => 2 * D, T.violet, [4, 3]); crv(() => dF, T.fg, [2, 3]);
+      ctx.fillStyle = T.acc;
+      book.forEach(c => { const X = mapX(R0, c.th * 180 / Math.PI, -60, 60), Yp = isFinite(c.r) ? mapY(R0, Math.log10(c.r), Y0, Y1) : R0.y + 4; ctx.fillRect(X - 1.2, Yp - 1.2, 2.4, 2.4); });
+      label(ctx, T, "far-field row", R0.x + 4, R0.y + 15, "left", T.muted);
+      label(ctx, T, "EBRD", R0.x + R0.w / 2, mapY(R0, Math.log10(ebrdOf(D, lam, 0)), Y0, Y1) - 5, "center", T.H, "600 10px Inter, sans-serif");
+      label(ctx, T, "2D", R0.x + 6, mapY(R0, Math.log10(2 * D), Y0, Y1) - 4, "left", T.violet, "600 10px Inter, sans-serif");
+      label(ctx, T, "d_F", R0.x + R0.w - 6, mapY(R0, Math.log10(dF), Y0, Y1) - 4, "right", T.fg, "600 10px Inter, sans-serif");
+      title(ctx, T, "Polar codebook: " + book.length + " codewords", R0.x, R0.y - 10);
+      // range cut at the nearest DFT angle
+      const ths = [...new Set(book.map(c => c.th))], th = ths.reduce((b, v) => Math.abs(v - st.th * Math.PI / 180) < Math.abs(b - st.th * Math.PI / 180) ? v : b, ths[0]);
+      const cw = book.filter(c => c.th === th), L0 = Y0, L1 = Y1, xs = [];
+      for (let i = 0; i <= 200; i++) xs.push(L0 + (L1 - L0) * i / 200);
+      const cols = [T.acc, T.E, T.amber, T.violet, T.H];
+      const curves = cw.map((c, j) => { const w = nfVec(y, k, c.r, th); return { y: xs.map(L => 10 * Math.log10(g2(w, nfVec(y, k, Math.pow(10, L), th)) / (N * N) + 1e-9)), c: cols[j % cols.length], w: 1.8 }; });
+      logAx(ctx, T, R1, L0, L1, -15, 1, "distance along the beam", "gain (dB)", { ny: 4 });
+      hline(ctx, R1, mapY(R1, -3, -15, 1), T.H, [4, 3]);
+      plotLines(ctx, R1, xs, curves, L0, L1, -15, 1);
+      mark(ctx, T, R1, mapX(R1, Math.log10(ebrdOf(D, lam, th)), L0, L1), T.H, "EBRD", 0);
+      title(ctx, T, cw.length + " codewords at θ = " + fmt(th * 180 / Math.PI, "°"), R1.x, R1.y - 10);
+      // neighbour correlation
+      let cmax = 0; for (let j = 1; j < cw.length; j++) cmax = Math.max(cmax, Math.sqrt(g2(nfVec(y, k, cw[j - 1].r, th), nfVec(y, k, cw[j].r, th))) / N);
+      const nAng = ths.length, b0 = book.filter(c => Math.abs(c.u) < 1e-9).length;
+      readout.innerHTML = `${nAng} angles × up to ${b0} distances = <b>${book.length} codewords</b> (a far-field DFT codebook over the same angles has ${nAng}). ` +
+        `D = ${fmtL(D)}, 2D = ${fmtL(2 * D)}, EBRD at broadside = ${fmtL(ebrdOf(D, lam, 0))}, d_F = ${fmtL(dF)}. ` +
+        `Largest correlation between neighbouring codewords at this angle: <b>${fmt(cmax)}</b>.`;
+    }
+    upd(); onTheme(upd);
+  }
+
+  // ================================================================== C43. hybrid-array channel estimation with OMP on a polar or a DFT dictionary
+  function ompDemo(root) {
+    const W = 760, H = 450, lam = C0 / 28e9, k = 2 * Math.PI / lam, N = 64, NRF = 4, D = N * lam / 2, dF = 2 * D * D / lam;
+    const y = ulaPos(N, lam / 2), st = { Q: 6, L: 3, snr: 10, dict: "polar", seed: 1 };
+    const s0 = sl("Pilot slots Q (×4 RF chains = measurements)", 1, 16, 1, st.Q, v => v + "  (" + 4 * v + " of " + N + ")", v => { st.Q = v; run(true); });
+    const s1 = sl("Paths L", 1, 4, 1, st.L, v => String(v), v => { st.L = v; run(true); });
+    const s2 = sl("SNR per antenna", -10, 30, 1, st.snr, v => v + " dB", v => { st.snr = v; run(true); });
+    const p0 = selectCtrl("Dictionary", [["polar", "polar, 2× oversampled (angle × distance)"], ["dft", "DFT, 2× oversampled (angle only)"]], v => { st.dict = v; run(false); });
+    const b0 = button("New channel", () => { st.seed++; run(false); });
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, p0.row, b0],
+      "A 64-element array at 28 GHz with 4 RF chains estimates a near-field channel of L paths (red triangles) from Q pilot slots, using orthogonal matching pursuit. Left: the dictionary over angle and distance, shaded by how strongly each codeword correlates with the received pilots in the first iteration; circles mark the codewords OMP picked. Right, top: estimation error against the number of pilot slots for both dictionaries (average of random channels). Right, bottom: the residual energy after each iteration and the noise level at which OMP stops.");
+    const R0 = { x: 58, y: 34, w: 330, h: 370 }, R1 = { x: 462, y: 34, w: 270, h: 160 }, R2 = { x: 462, y: 262, w: 270, h: 142 };
+    const polar = polarBook(N, lam, 0.9, 2), dft = []; for (let m = 0; m < 2 * N; m++) { const u = -1 + m / N; if (Math.abs(u) <= 0.9) dft.push({ u, th: Math.asin(u), r: Infinity }); }
+    const atoms = book => book.map(c => { const [a, b] = nfVec(y, k, c.r, c.th); const s = 1 / Math.sqrt(N); for (let n = 0; n < N; n++) { a[n] *= s; b[n] *= s; } return [a, b]; });
+    const Apol = atoms(polar), Adft = atoms(dft);
+    function trial(seed, Q, L, snr, A) {
+      const rn = rng(seed * 7919 + 13), M = Q * NRF;
+      // channel
+      const hr = new Float64Array(N), hi = new Float64Array(N), paths = [];
+      for (let l = 0; l < L; l++) {
+        const th = (rn() - 0.5) * 1.6, E = ebrdOf(D, lam, th), r = 2 * D * Math.pow(Math.max(1.05, 0.9 * E / (2 * D)), rn());
+        const gr = gauss(rn) / Math.SQRT2, gi = gauss(rn) / Math.SQRT2, [a, b] = nfVec(y, k, r, th); paths.push({ th, r });
+        for (let n = 0; n < N; n++) { hr[n] += (gr * a[n] - gi * b[n]) / Math.sqrt(N); hi[n] += (gr * b[n] + gi * a[n]) / Math.sqrt(N); }
+      }
+      let hn = 0; for (let n = 0; n < N; n++) hn += hr[n] ** 2 + hi[n] ** 2;
+      // combiners: random phases, rows orthonormalised within each slot (= noise whitening)
+      const Wr = [], Wi = [];
+      for (let q = 0; q < Q; q++) {
+        const blk = [];
+        for (let i = 0; i < NRF; i++) {
+          let ar = new Float64Array(N), ai = new Float64Array(N);
+          for (let n = 0; n < N; n++) { const p = 2 * Math.PI * rn(); ar[n] = Math.cos(p); ai[n] = Math.sin(p); }
+          for (const [br, bi] of blk) { const [cr, ci] = cdot(br, bi, ar, ai); for (let n = 0; n < N; n++) { ar[n] -= cr * br[n] - ci * bi[n]; ai[n] -= cr * bi[n] + ci * br[n]; } }
+          let nn = 0; for (let n = 0; n < N; n++) nn += ar[n] ** 2 + ai[n] ** 2; nn = Math.sqrt(nn); for (let n = 0; n < N; n++) { ar[n] /= nn; ai[n] /= nn; }
+          blk.push([ar, ai]); Wr.push(ar); Wi.push(ai);
+        }
+      }
+      const s2n = hn / N / Math.pow(10, snr / 10), yr = new Float64Array(M), yi = new Float64Array(M);
+      for (let i = 0; i < M; i++) { const [cr, ci] = cdot(Wr[i], Wi[i], hr, hi); yr[i] = cr + gauss(rn) * Math.sqrt(s2n / 2); yi[i] = ci + gauss(rn) * Math.sqrt(s2n / 2); }
+      // projected dictionary Psi = W conj... rows: w_i^H a_s
+      const S = A.length, Pr = new Float64Array(M * S), Pi = new Float64Array(M * S), nrm = new Float64Array(S);
+      for (let s = 0; s < S; s++) { let q = 0; for (let i = 0; i < M; i++) { const [cr, ci] = cdot(Wr[i], Wi[i], A[s][0], A[s][1]); Pr[i * S + s] = cr; Pi[i * S + s] = ci; q += cr * cr + ci * ci; } nrm[s] = Math.sqrt(q) || 1; }
+      const rr = Float64Array.from(yr), ri = Float64Array.from(yi), sup = [], resE = [], first = new Float64Array(S);
+      let x = null; const thr = M * s2n;
+      let e = 0; for (let i = 0; i < M; i++) e += rr[i] ** 2 + ri[i] ** 2; resE.push(e);
+      for (let it = 0; it < Math.min(M, 10) && e > thr; it++) {
+        let best = -1, bv = -1;
+        for (let s = 0; s < S; s++) { let cr = 0, ci = 0; for (let i = 0; i < M; i++) { const pr = Pr[i * S + s], pi = -Pi[i * S + s]; cr += pr * rr[i] - pi * ri[i]; ci += pr * ri[i] + pi * rr[i]; } const v = (cr * cr + ci * ci) / (nrm[s] * nrm[s]); if (it === 0) first[s] = v; if (v > bv && !sup.includes(s)) { bv = v; best = s; } }
+        sup.push(best); const K = sup.length;
+        const Gr = new Float64Array(K * K), Gi = new Float64Array(K * K), br = new Float64Array(K), bi = new Float64Array(K);
+        for (let a = 0; a < K; a++) {
+          for (let b = 0; b < K; b++) { let sr = 0, si = 0; for (let i = 0; i < M; i++) { const ar = Pr[i * S + sup[a]], ai = -Pi[i * S + sup[a]], cr = Pr[i * S + sup[b]], ci = Pi[i * S + sup[b]]; sr += ar * cr - ai * ci; si += ar * ci + ai * cr; } Gr[a * K + b] = sr; Gi[a * K + b] = si; }
+          let sr = 0, si = 0; for (let i = 0; i < M; i++) { const ar = Pr[i * S + sup[a]], ai = -Pi[i * S + sup[a]]; sr += ar * yr[i] - ai * yi[i]; si += ar * yi[i] + ai * yr[i]; } br[a] = sr; bi[a] = si;
+        }
+        for (let a = 0; a < K; a++) Gr[a * K + a] += 1e-9;
+        const [Ir, Ii] = cinv(Gr, Gi, K); x = cmatvec(Ir, Ii, K, br, bi);
+        e = 0;
+        for (let i = 0; i < M; i++) { let sr = yr[i], si = yi[i]; for (let a = 0; a < K; a++) { const pr = Pr[i * S + sup[a]], pi = Pi[i * S + sup[a]]; sr -= pr * x[0][a] - pi * x[1][a]; si -= pr * x[1][a] + pi * x[0][a]; } rr[i] = sr; ri[i] = si; e += sr * sr + si * si; }
+        resE.push(e);
+      }
+      let err = 0;
+      for (let n = 0; n < N; n++) { let sr = hr[n], si = hi[n]; sup.forEach((s, a) => { sr -= A[s][0][n] * x[0][a] - A[s][1][n] * x[1][a]; si -= A[s][0][n] * x[1][a] + A[s][1][n] * x[0][a]; }); err += sr * sr + si * si; }
+      return { nmse: err / hn, sup, paths, resE, thr, first };
+    }
+    const QS = [1, 2, 3, 4, 6, 8, 12, 16];
+    let curve = null;
+    function run(recurve) {
+      if (recurve || !curve) {
+        curve = { polar: [], dft: [] };
+        for (const Q of QS) for (const [nm, A] of [["polar", Apol], ["dft", Adft]]) { let s = 0; for (let t = 0; t < 6; t++) s += trial(100 + t, Q, st.L, st.snr, A).nmse; curve[nm].push(10 * Math.log10(s / 6)); }
+      }
+      draw();
+    }
+    function draw() {
+      const T = theme(), book = st.dict === "polar" ? polar : dft, A = st.dict === "polar" ? Apol : Adft, res = trial(st.seed, st.Q, st.L, st.snr, A);
+      frame(ctx, T, W, H);
+      const Y0 = Math.log10(1.5 * D), Y1 = Math.log10(dF * 1.5);
+      ctx.fillStyle = T.panel; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
+      axes(ctx, T, R0, -65, 65, Y0, Y1, "angle θ (°)", "distance", { nx: 4, ny: 3, fy: v => Math.abs(v - Math.round(v)) < 1e-6 ? fmtL(Math.pow(10, v)) : "" });
+      const fm = Math.max(...res.first) || 1, pos = c => [mapX(R0, c.th * 180 / Math.PI, -65, 65), isFinite(c.r) ? mapY(R0, Math.log10(c.r), Y0, Y1) : R0.y + 6];
+      book.forEach((c, s) => { const [X, Yp] = pos(c), v = res.first[s] / fm, cc = parula(v); ctx.fillStyle = `rgb(${cc[0] | 0},${cc[1] | 0},${cc[2] | 0})`; const z = 2 + 3 * v; ctx.fillRect(X - z / 2, Yp - z / 2, z, z); });
+      res.sup.forEach(s => { const [X, Yp] = pos(book[s]); ctx.strokeStyle = T.fg; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(X, Yp, 7, 0, 7); ctx.stroke(); });
+      res.paths.forEach(p => { const [X, Yp] = pos(p); ctx.fillStyle = T.H; ctx.beginPath(); ctx.moveTo(X, Yp - 6); ctx.lineTo(X - 5, Yp + 4); ctx.lineTo(X + 5, Yp + 4); ctx.closePath(); ctx.fill(); });
+      label(ctx, T, "far-field row", R0.x + 4, R0.y + 18, "left", T.muted);
+      title(ctx, T, (st.dict === "polar" ? "Polar" : "DFT") + " dictionary: " + book.length + " atoms", R0.x, R0.y - 10);
+      // NMSE vs Q
+      const lo = Math.floor(Math.min(...curve.polar, ...curve.dft) / 5) * 5, hiN = 2;
+      axes(ctx, T, R1, 0, 16, lo, hiN, "pilot slots Q", "NMSE (dB)", { nx: 4, ny: 4 });
+      plotLines(ctx, R1, QS, [{ y: curve.dft, c: T.E, w: 2 }, { y: curve.polar, c: T.acc, w: 2.4 }], 0, 16, lo, hiN);
+      vline(ctx, R1, mapX(R1, st.Q, 0, 16), T.fg, [1, 0], 1);
+      legend(ctx, T, R1.x + R1.w - 70, R1.y + 16, [[T.acc, "polar", "line"], [T.E, "DFT", "line"]]);
+      title(ctx, T, "Estimation error (" + st.L + " paths, " + st.snr + " dB)", R1.x, R1.y - 10);
+      // residual
+      const e = res.resE.map(v => 10 * Math.log10(v / res.resE[0] + 1e-12)), th = 10 * Math.log10(res.thr / res.resE[0]), lo2 = Math.min(-30, Math.floor(Math.min(...e, th) / 10) * 10), n = Math.max(e.length, 4);
+      axes(ctx, T, R2, 0, n, lo2, 2, "iteration", "residual (dB)", { nx: n, ny: 3, fx: v => v === n ? "" : String(v) });
+      const bw = R2.w / n; e.forEach((v, i) => { ctx.fillStyle = T.acc; const Y = mapY(R2, v, lo2, 2); ctx.fillRect(R2.x + i * bw + bw * 0.2, Y, bw * 0.6, R2.y + R2.h - Y); });
+      hline(ctx, R2, mapY(R2, th, lo2, 2), T.H, [4, 3]); label(ctx, T, "noise level: stop", R2.x + R2.w - 4, mapY(R2, th, lo2, 2) - 4, "right", T.H);
+      title(ctx, T, "Residual energy after each pick", R2.x, R2.y - 10);
+      readout.innerHTML = `${4 * st.Q} measurements for ${N} unknowns. OMP picked <b>${res.sup.length}</b> atom${res.sup.length === 1 ? "" : "s"} for ${st.L} path${st.L === 1 ? "" : "s"} and stopped when the residual reached the noise level. ` +
+        `NMSE of this channel: <b>${fmt(10 * Math.log10(res.nmse), "dB")}</b>. Average at Q = ${st.Q}: polar ${fmt(curve.polar[QS.indexOf(st.Q)] ?? NaN, "dB")}, DFT ${fmt(curve.dft[QS.indexOf(st.Q)] ?? NaN, "dB")}` + (QS.includes(st.Q) ? "" : " (not on the averaged grid)") + `. EBRD = ${fmtL(ebrdOf(D, lam, 0))}, paths drawn between 2D and the EBRD.`;
+    }
+    run(true); onTheme(draw);
+  }
+
+  // ================================================================== C44. CI-DFT: near-field beam training with a far-field sweep
+  function btDemo(root) {
+    const W = 760, H = 430, lam = C0 / 28e9, k = 2 * Math.PI / lam, N = 256, D = N * lam / 2, dF = 2 * D * D / lam, y = ulaPos(N, lam / 2);
+    const st = { th: 20, lr: Math.log10(6) }, umax = Math.sin(Math.PI / 3), U = dftU(N, umax), B = U.map(u => nfVec(y, k, Infinity, Math.asin(u)));
+    const s0 = sl("User angle θ", -55, 55, 1, st.th, v => v + "°", v => { st.th = v; upd(); });
+    const s1 = sl("User distance", Math.log10(2 * D), Math.log10(dF), 0.002, st.lr, v => fmtL(Math.pow(10, v)), v => { st.lr = v; upd(); });
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row],
+      "256 antennas at 28 GHz, one RF chain. The base station sweeps its " + U.length + " far-field DFT beams; the user measures the power of each. Left: the measured gains; teal beams are within 3 dB (the angular spread), and the dashed bracket is the stored spread pattern that matches best. Right, top: true (red) and estimated (teal) user position. Right, bottom: the gain reached and the number of pilot slots needed by each method.");
+    const R0 = { x: 58, y: 34, w: 340, h: 330 }, R1 = { x: 462, y: 34, w: 270, h: 150 }, R2 = { x: 462, y: 236, w: 270, h: 128 };
+    const pg = (r, th) => { const h = nfVec(y, k, r, th); return B.map(b => g2(b, h) / (N * N)); };
+    const spread = g => { const mx = Math.max(...g), s = []; g.forEach((v, i) => { if (v >= mx / 2) s.push(i); }); return s; };
+    // 3 dB width of the spread in beams, with the two edges interpolated between beams
+    const fwidth = g => { const mx = Math.max(...g), s = spread(g), a = s[0], b = s[s.length - 1], h = mx / 2;
+      const xl = a > 0 ? a - (g[a] - h) / ((g[a] - g[a - 1]) || 1) : a, xr = b < g.length - 1 ? b + (g[b] - h) / ((g[b] - g[b + 1]) || 1) : b; return xr - xl; };
+    // offline table: 3 dB spread width (in beams) at broadside against rho = cos^2(th)/r, from rho = 0 to 1/(2D)
+    const LUT = []; for (let i = 0; i <= 200; i++) { const rho = (1 / (2 * D)) * i / 200, gg = pg(rho > 0 ? 1 / rho : Infinity, 0), s = spread(gg); LUT.push({ rho, w: fwidth(gg), n: s.length }); }
+    const book = polarBook(N, lam, umax), BW = book.map(c => nfVec(y, k, c.r, c.th));
+    function upd() {
+      const T = theme(), th = st.th * Math.PI / 180, r = Math.pow(10, st.lr), h = nfVec(y, k, r, th), g = U.map((u, i) => g2(B[i], h) / (N * N)), s = spread(g);
+      const lo = s[0], hi = s[s.length - 1], wid = fwidth(g);
+      let sw = 0, su = 0; g.forEach((v, i) => { if (v >= Math.max(...g) / 4) { sw += v; su += v * U[i]; } }); const uc = su / sw;
+      // correlate the measured spread with the table: closest 3 dB width
+      let best = LUT[0], bs = 1e9; for (const e of LUT) { const sc = Math.abs(e.w - wid); if (sc < bs - 1e-9) { bs = sc; best = e; } }
+      const thE = Math.asin(Math.max(-1, Math.min(1, uc))), rE = best.rho > 0 ? Math.cos(thE) ** 2 / best.rho : Infinity;
+      const gDft = Math.max(...g), gCi = g2(nfVec(y, k, rE, thE), h) / (N * N); let gEx = 0; BW.forEach(b => { gEx = Math.max(gEx, g2(b, h) / (N * N)); });
+      frame(ctx, T, W, H);
+      const ic = U.reduce((b, u, i) => Math.abs(u - Math.sin(th)) < Math.abs(U[b] - Math.sin(th)) ? i : b, 0), half = Math.max(14, Math.ceil(wid * 0.9)), i0 = Math.max(0, ic - half), i1 = Math.min(U.length - 1, ic + half);
+      const mx = Math.max(...g);
+      axes(ctx, T, R0, i0 - 0.5, i1 + 0.5, -20, 1, "DFT beam index", "measured gain (dB)", { nx: 5, ny: 4, fx: v => String(Math.round(v)) });
+      hline(ctx, R0, mapY(R0, -3, -20, 1), T.H, [4, 3]);
+      const bw = R0.w / (i1 - i0 + 1);
+      for (let i = i0; i <= i1; i++) { const v = Math.max(-20, 10 * Math.log10(g[i] / mx + 1e-9)), Y = mapY(R0, v, -20, 1); ctx.fillStyle = g[i] >= mx / 2 ? T.acc : T.line; ctx.fillRect(R0.x + (i - i0) * bw + bw * 0.15, Y, Math.max(1, bw * 0.7), R0.y + R0.h - Y); }
+      const ci = (lo + hi) / 2, a = mapX(R0, ci - best.w / 2, i0 - 0.5, i1 + 0.5), b = mapX(R0, ci + best.w / 2, i0 - 0.5, i1 + 0.5), yb = R0.y + 14;
+      ctx.strokeStyle = T.fg; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(a, yb + 6); ctx.lineTo(a, yb); ctx.lineTo(b, yb); ctx.lineTo(b, yb + 6); ctx.stroke(); ctx.setLineDash([]);
+      title(ctx, T, "Far-field sweep seen by the user: " + s.length + " beams within 3 dB", R0.x, R0.y - 10);
+      // map
+      const Y0 = Math.log10(1.5 * D), Y1 = Math.log10(dF * 1.2);
+      ctx.fillStyle = T.panel; ctx.fillRect(R1.x, R1.y, R1.w, R1.h);
+      axes(ctx, T, R1, -60, 60, Y0, Y1, "", "distance", { nx: 4, ny: 2, fy: v => Math.abs(v - Math.round(v)) < 1e-6 ? fmtL(Math.pow(10, v)) : "" });
+      ctx.save(); ctx.beginPath(); ctx.rect(R1.x, R1.y, R1.w, R1.h); ctx.clip(); ctx.strokeStyle = T.H; ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]); ctx.beginPath();
+      for (let i = 0; i <= 120; i++) { const t = -60 + i, X = mapX(R1, t, -60, 60), Yp = mapY(R1, Math.log10(ebrdOf(D, lam, t * Math.PI / 180)), Y0, Y1); i ? ctx.lineTo(X, Yp) : ctx.moveTo(X, Yp); } ctx.stroke(); ctx.restore();
+      const dot = (t, rr, c, z) => { const X = mapX(R1, t * 180 / Math.PI, -60, 60), Yp = isFinite(rr) ? mapY(R1, Math.log10(Math.min(rr, Math.pow(10, Y1))), Y0, Y1) : R1.y + 4; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(X, Yp, z, 0, 7); ctx.fill(); };
+      dot(th, r, T.H, 6); dot(thE, rE, T.acc, 4);
+      title(ctx, T, "Position: true (red), estimated (teal); EBRD dashed", R1.x, R1.y - 10);
+      // bars
+      const rows = [["far-field sweep, best beam", gDft, U.length, T.E], ["CI-DFT (same sweep)", gCi, U.length, T.acc], ["exhaustive polar search", gEx, book.length, T.amber]];
+      rows.forEach(([t, v, o, c], i) => {
+        const yy = R2.y + 8 + i * 40, wv = Math.max(0, v) * (R2.w - 70);
+        ctx.fillStyle = c; ctx.fillRect(R2.x, yy + 10, wv, 12);
+        label(ctx, T, t, R2.x, yy + 6, "left", T.fg); label(ctx, T, fmt(10 * Math.log10(v), "dB") + " · " + o + " slots", R2.x + R2.w, yy + 21, "right", T.muted);
+      });
+      title(ctx, T, "Gain (relative to perfect focus) and overhead", R2.x, R2.y - 10);
+      readout.innerHTML = `User at ${fmtL(r)}, ${st.th}° (EBRD at this angle ${fmtL(ebrdOf(D, lam, th))}). The spread is ${s.length} beams (${fmt(wid)} beams between the 3 dB crossings); the table match gives <b>${fmtL(rE)}, ${fmt(thE * 180 / Math.PI, "°")}</b>. ` +
+        `Gain: best DFT beam <b>${fmt(10 * Math.log10(gDft), "dB")}</b>, CI-DFT <b>${fmt(10 * Math.log10(gCi), "dB")}</b>, exhaustive polar search ${fmt(10 * Math.log10(gEx), "dB")} with ${book.length} slots instead of ${U.length}.`;
+    }
+    upd(); onTheme(upd);
+  }
 
   // ------------------------------------------------------------------ bootstrap
   const DEMOS = {
@@ -3003,7 +3421,8 @@
     "c-pathloss": pathlossDemo, "c-fading": fadingDemo, "c-delay": delayDemo, "c-doppler": dopplerDemo, "c-tdl": svDemo, "c-mimoch": mimoChDemo, "c-regimes": regimesDemo,
     "c-isi": isiDemo, "c-ofdm2": ofdmDemo, "c-ici": iciDemo, "c-div": diversityDemo, "c-cap": capacityDemo, "c-wf": waterDemo, "c-ma": maDemo,
     "c-tdd": tddDemo, "c-muflow": muFlowDemo, "c-harden": hardenDemo, "c-fav": favDemo, "c-precode": precodeDemo, "c-combine": combineDemo, "c-hybrid": hybridDemo, "c-pilotc": pilotDemo, "c-scaling": scalingDemo,
-    "c-nfmodels": nfModelsDemo, "c-reactive": reactiveDemo, "c-amp": ampDemo, "c-rayleigh": rayleighDemo, "c-ebrd": ebrdDemo, "c-bmap": boundaryMapDemo
+    "c-nfmodels": nfModelsDemo, "c-reactive": reactiveDemo, "c-amp": ampDemo, "c-rayleigh": rayleighDemo, "c-ebrd": ebrdDemo, "c-bmap": boundaryMapDemo,
+    "c-dof": dofDemo, "c-losmimo": losMimoDemo, "c-ldma": ldmaDemo, "c-polar": polarDemo, "c-omp": ompDemo, "c-bt": btDemo
   };
   function init() {
     document.querySelectorAll(".nf-demo:not([data-ready])").forEach(root => {

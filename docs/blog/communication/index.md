@@ -66,16 +66,25 @@ arrays. Each post has an interactive demo; the maths sits in collapsible boxes.
 | 5 | [The EBRD: Where Beamfocusing Ends](ebrd.md) | <span class="nf-status ready">published</span> |
 | 6 | [Near-Field Boundaries at a Glance](regions-and-boundaries.md) | <span class="nf-status ready">published</span> |
 
+**Part 6: Near-field communication**
+
+| # | Post | Status |
+|---|---|---|
+| 1 | [Single-User Degrees of Freedom: A Spherical Wave Is a Sum of Plane Waves](degrees-of-freedom.md) | <span class="nf-status ready">published</span> |
+| 2 | [Near-Field Line-of-Sight MIMO: Rank, Streams and Capacity](capacity.md) | <span class="nf-status ready">published</span> |
+| 3 | [Angle Versus Range Multiplexing (LDMA)](range-multiplexing.md) | <span class="nf-status ready">published</span> |
+| 4 | [The Polar Codebook: Sampling Angle and Distance](polar-codebook.md) | <span class="nf-status ready">published</span> |
+| 5 | [Near-Field Channel Estimation with a Hybrid Array](near-field-channel-estimation.md) | <span class="nf-status ready">published</span> |
+| 6 | [Near-Field Beam Training with a Far-Field Sweep (CI-DFT)](near-field-beam-training.md) | <span class="nf-status ready">published</span> |
+
 **Coming next**
 
-- **Part 6: Near-field communication.** Range multiplexing, degrees of freedom, polar codebooks, channel estimation, beam training, sparse arrays, sidelobes, jammer nulling and wideband hybrid arrays.
+- **Part 6, continued.** Sparse, modular and thinned arrays, array geometry, near-field sidelobes and their suppression, jammer nulling, and wideband hybrid arrays.
 
-**Near-field outlines (being rewritten in Part 6)**
+**Near-field outlines (being rewritten in the rest of Part 6)**
 
 | Post | Status |
 |---|---|
-| [Degrees of Freedom](degrees-of-freedom.md) | <span class="nf-status">outline</span> |
-| [Near-Field Capacity](capacity.md) | <span class="nf-status">outline</span> |
 | [Array Geometries](array-geometries.md) | <span class="nf-status">outline</span> |
 | [Visibility Regions](visibility-regions.md) | <span class="nf-status">outline</span> |
 | [Wideband Near Field](wideband.md) | <span class="nf-status">outline</span> |

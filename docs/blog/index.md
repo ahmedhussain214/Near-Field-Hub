@@ -113,8 +113,12 @@ one another, but each post states what it assumes, so you can also jump straight
 | [The Rayleigh Distance and the Effective Rayleigh Distance](communication/rayleigh-distance.md) | Communication | <span class="nf-status ready">published</span> |
 | [The EBRD: Where Beamfocusing Ends](communication/ebrd.md) | Communication | <span class="nf-status ready">published</span> |
 | [Near-Field Boundaries at a Glance](communication/regions-and-boundaries.md) | Communication | <span class="nf-status ready">published</span> |
-| [Degrees of Freedom](communication/degrees-of-freedom.md) | Communication | <span class="nf-status">outline</span> |
-| [Near-Field Capacity](communication/capacity.md) | Communication | <span class="nf-status">outline</span> |
+| [Single-User Degrees of Freedom: A Spherical Wave Is a Sum of Plane Waves](communication/degrees-of-freedom.md) | Communication | <span class="nf-status ready">published</span> |
+| [Near-Field Line-of-Sight MIMO: Rank, Streams and Capacity](communication/capacity.md) | Communication | <span class="nf-status ready">published</span> |
+| [Angle Versus Range Multiplexing (LDMA)](communication/range-multiplexing.md) | Communication | <span class="nf-status ready">published</span> |
+| [The Polar Codebook: Sampling Angle and Distance](communication/polar-codebook.md) | Communication | <span class="nf-status ready">published</span> |
+| [Near-Field Channel Estimation with a Hybrid Array](communication/near-field-channel-estimation.md) | Communication | <span class="nf-status ready">published</span> |
+| [Near-Field Beam Training with a Far-Field Sweep (CI-DFT)](communication/near-field-beam-training.md) | Communication | <span class="nf-status ready">published</span> |
 | [Array Geometries](communication/array-geometries.md) | Communication | <span class="nf-status">outline</span> |
 | [Visibility Regions](communication/visibility-regions.md) | Communication | <span class="nf-status">outline</span> |
 | [Wideband Near Field](communication/wideband.md) | Communication | <span class="nf-status">outline</span> |
