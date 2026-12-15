@@ -119,9 +119,13 @@ one another, but each post states what it assumes, so you can also jump straight
 | [The Polar Codebook: Sampling Angle and Distance](communication/polar-codebook.md) | Communication | <span class="nf-status ready">published</span> |
 | [Near-Field Channel Estimation with a Hybrid Array](communication/near-field-channel-estimation.md) | Communication | <span class="nf-status ready">published</span> |
 | [Near-Field Beam Training with a Far-Field Sweep (CI-DFT)](communication/near-field-beam-training.md) | Communication | <span class="nf-status ready">published</span> |
-| [Array Geometries](communication/array-geometries.md) | Communication | <span class="nf-status">outline</span> |
+| [Sparse and Modular Arrays: Grating Lobes in Angle and Range](communication/sparse-modular-arrays.md) | Communication | <span class="nf-status ready">published</span> |
+| [Reconfigurable Array Thinning](communication/array-thinning.md) | Communication | <span class="nf-status ready">published</span> |
+| [Array Geometry: ULA, URA and Circular Arrays](communication/array-geometries.md) | Communication | <span class="nf-status ready">published</span> |
+| [Near-Field Sidelobes: Lateral, Axial and How to Suppress Both](communication/near-field-sidelobes.md) | Communication | <span class="nf-status ready">published</span> |
+| [Nulling a Near-Field Jammer (PINNS-Net)](communication/jammer-nulling.md) | Communication | <span class="nf-status ready">published</span> |
+| [Wideband Hybrid Arrays: Beam Split and How Many RF Chains](communication/wideband.md) | Communication | <span class="nf-status ready">published</span> |
 | [Visibility Regions](communication/visibility-regions.md) | Communication | <span class="nf-status">outline</span> |
-| [Wideband Near Field](communication/wideband.md) | Communication | <span class="nf-status">outline</span> |
 | [What a Radar Measures](sensing/radar-introduction.md) | Sensing | <span class="nf-status ready">published</span> |
 | [The Radar Chain, End to End](sensing/radar-block-diagram.md) | Sensing | <span class="nf-status ready">published</span> |
 | [The Radar Range Equation](sensing/radar-range-equation.md) | Sensing | <span class="nf-status ready">published</span> |

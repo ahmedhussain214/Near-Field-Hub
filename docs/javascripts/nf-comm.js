@@ -3413,6 +3413,394 @@
     }
     upd(); onTheme(upd);
   }
+  // ================================================================== C45. sparse and modular arrays: grating lobes in angle and range
+  function sparseDemo(root) {
+    const W = 760, H = 450, lam = C0 / 28e9, k = 2 * Math.PI / lam, NX = 200, NY = 130;
+    const st = { lay: "modular", d: 2, P: 20, K: 4, r0: 3 };
+    const p0 = selectCtrl("Layout", [["dense", "dense ULA, 32 elements at λ/2"], ["sparse", "uniform sparse, 32 elements"], ["modular", "modular: panels of 8 elements"]], v => { st.lay = v; regen(); });
+    const s0 = sl("Sparse element spacing", 0.5, 4, 0.25, st.d, v => v + " λ", v => { st.d = v; regen(); });
+    const s1 = sl("Panel pitch P", 4, 40, 1, st.P, v => v + " λ", v => { st.P = v; regen(); });
+    const p1 = selectCtrl("Panels", [["2", "2"], ["4", "4"], ["8", "8"], ["16", "16"]], v => { st.K = +v; regen(); });
+    const s2 = sl("Focus distance (broadside)", 1, 8, 0.05, st.r0, v => fmt(v, "m"), v => { st.r0 = v; regen(); });
+    p1.sel.value = "4"; p0.sel.value = "modular";
+    const { ctx, readout } = setup(root, W, H, [p0.row, s0.row, s1.row, p1.row, s2.row],
+      "28 GHz, focused on broadside, computed from the exact spherical response. Left: gain over angle (sin θ) and inverse distance 1/r, where replicas of the focus are equally spaced; circles mark the replicas predicted by the lattice rules. Right: the angle cut through the focal range and the range cut along the beam axis.");
+    const R0 = { x: 58, y: 34, w: 330, h: 360 }, R1 = { x: 462, y: 34, w: 270, h: 150 }, R2 = { x: 462, y: 244, w: 270, h: 150 };
+    let G = null;
+    function positions() {
+      const y = [];
+      if (st.lay === "dense") for (let n = 0; n < 32; n++) y.push((n - 15.5) * lam / 2);
+      else if (st.lay === "sparse") for (let n = 0; n < 32; n++) y.push((n - 15.5) * st.d * lam);
+      else for (let p = 0; p < st.K; p++) for (let n = 0; n < 8; n++) y.push((p - (st.K - 1) / 2) * st.P * lam + (n - 3.5) * lam / 2);
+      return Float64Array.from(y);
+    }
+    const gainAt = (y, wF, r, th) => { const q = elDist(y, r, th); let re = 0, im = 0; for (let n = 0; n < y.length; n++) { const p = k * (wF[n] - q[n]); re += Math.cos(p); im += Math.sin(p); } return (re * re + im * im) / (y.length * y.length); };
+    function regen() {
+      const y = positions(), N = y.length, wF = elDist(y, st.r0, 0), D = y[N - 1] - y[0] + lam / 2, rhoMax = 2, A = new Float64Array(NX * NY);
+      for (let j = 0; j < NY; j++) { const rho = rhoMax * (j + 0.5) / NY; for (let i = 0; i < NX; i++) { const u = -1 + 2 * (i + 0.5) / NX; A[j * NX + i] = Math.sqrt(gainAt(y, wF, 1 / rho, Math.asin(u))); } }
+      const pitch = st.lay === "sparse" ? st.d * lam : st.lay === "modular" ? st.P * lam : lam / 2;
+      G = { y, N, wF, D, A, rhoMax, pitch };
+      draw();
+    }
+    function draw() {
+      if (!G) return;
+      const T = theme(); frame(ctx, T, W, H);
+      const { y, wF, D, A, rhoMax, pitch } = G, rho0 = 1 / st.r0;
+      heat(ctx, A, NX, NY, R0, -25, 1);
+      axes(ctx, T, R0, -1, 1, -rhoMax, 0, "sin θ", "1/r (1/m), far field at the top", { nx: 4, ny: 4, fy: v => (-v).toFixed(1) });
+      // predicted replicas
+      const lat = [], rng = [];
+      for (let q = -40; q <= 40; q++) { const u = q * lam / pitch; if (q && Math.abs(u) <= 1) lat.push(u); }
+      if (st.lay === "modular") for (let m = -2; m <= 2; m++) { const r = rho0 + m * lam / (pitch * pitch); if (m && r > 0 && r < rhoMax) rng.push(r); }
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.4;
+      lat.forEach(u => { ctx.beginPath(); ctx.arc(mapX(R0, u, -1, 1), mapY(R0, -rho0, -rhoMax, 0), 4, 0, 7); ctx.stroke(); });
+      rng.forEach(r => { ctx.beginPath(); ctx.arc(mapX(R0, 0, -1, 1), mapY(R0, -r, -rhoMax, 0), 6, 0, 7); ctx.stroke(); });
+      title(ctx, T, "Gain over angle and inverse distance", R0.x, R0.y - 10);
+      colorbar(ctx, T, R0.x + R0.w - 120, R0.y + R0.h + 38, 120, -25);
+      // angle cut
+      const us = [], ga = []; for (let i = 0; i <= 400; i++) { const u = -1 + 2 * i / 400; us.push(u); ga.push(10 * Math.log10(gainAt(y, wF, st.r0, Math.asin(u)) + 1e-9)); }
+      axes(ctx, T, R1, -1, 1, -30, 1, "sin θ at r = " + fmt(st.r0, "m"), "dB", { nx: 4, ny: 3 });
+      lat.forEach(u => vline(ctx, R1, mapX(R1, u, -1, 1), T.H, [2, 3], 1));
+      plotLines(ctx, R1, us, [{ y: ga, c: T.acc, w: 1.6 }], -1, 1, -30, 1);
+      title(ctx, T, "Angle cut", R1.x, R1.y - 10);
+      // range cut
+      const L0 = Math.log10(0.5), L1 = Math.log10(40), xs = [], gr = [];
+      for (let i = 0; i <= 300; i++) { const L = L0 + (L1 - L0) * i / 300; xs.push(L); gr.push(10 * Math.log10(gainAt(y, wF, Math.pow(10, L), 0) + 1e-9)); }
+      logAx(ctx, T, R2, L0, L1, -30, 1, "distance on the beam axis", "dB", { ny: 3 });
+      rng.forEach(r => vline(ctx, R2, mapX(R2, Math.log10(1 / r), L0, L1), T.H, [2, 3], 1));
+      plotLines(ctx, R2, xs, [{ y: gr, c: T.acc, w: 1.6 }], L0, L1, -30, 1);
+      title(ctx, T, "Range cut", R2.x, R2.y - 10);
+      // strongest replica in each cut
+      const bw = lam / D; let la = -99; us.forEach((u, i) => { if (Math.abs(u) > 2 * bw) la = Math.max(la, ga[i]); });
+      let ra = -99; const E = ebrdOf(D, lam, 0); xs.forEach((L, i) => { const r = Math.pow(10, L); if (Math.abs(1 / r - rho0) > 1.5 / E) ra = Math.max(ra, gr[i]); });
+      readout.innerHTML = `${G.N} elements over an aperture of <b>${fmtL(D)}</b> (EBRD ${fmtL(E)}). Predicted angular replicas every λ/pitch = ${fmt(lam / pitch)} in sin θ` +
+        (st.lay === "modular" ? `; range replicas at ${rng.map(r => fmtL(1 / r)).join(", ") || "none in view"}` : "; no range replicas in view") +
+        `. Strongest lobe outside the mainlobe: <b>${fmt(la, "dB")}</b> in angle, <b>${fmt(ra, "dB")}</b> in range.`;
+    }
+    regen(); onTheme(draw);
+  }
+
+  // ================================================================== C46. array thinning with particle swarm optimisation
+  function thinDemo(root) {
+    const W = 760, H = 440, N = 320, NT = 32, NV = 1500, VMAX = 1.6, PART = 30, ITER = 100, steer = [-0.5, 0, 0.5];
+    const st = { seed: 1, run: false, it: 0 };
+    const b0 = button("Run PSO", () => { if (st.it >= ITER) init(); st.run = !st.run; b0.textContent = st.run ? "Pause" : "Run PSO"; if (st.run) step(); });
+    const b1 = button("New random start", () => { st.seed++; init(); st.run = false; b0.textContent = "Run PSO"; draw(); });
+    const { ctx, readout } = setup(root, W, H, [b0, b1],
+      "A dense array of 320 elements at λ/2 (30 GHz) with RF switches; 32 are switched on. Top: which elements are on for the swarm's best thinning (teal), a random thinning (grey) and a uniform sparse array with the same 32 elements (blue). Bottom left: their beam patterns at broadside. Bottom right: the worst peak sidelobe over three steering angles (sin θ = −0.5, 0, 0.5) as the swarm iterates.");
+    const R0 = { x: 110, y: 34, w: 622, h: 70 }, R1 = { x: 58, y: 150, w: 420, h: 240 }, R2 = { x: 532, y: 150, w: 200, h: 240 };
+    // table of exp(j pi n v), v on [-VMAX, VMAX]
+    const vs = new Float64Array(NV), CT = new Float32Array(N * NV), STb = new Float32Array(N * NV);
+    for (let i = 0; i < NV; i++) vs[i] = -VMAX + 2 * VMAX * i / (NV - 1);
+    for (let n = 0; n < N; n++) for (let i = 0; i < NV; i++) { const p = Math.PI * (n - (N - 1) / 2) * vs[i]; CT[n * NV + i] = Math.cos(p); STb[n * NV + i] = Math.sin(p); }
+    const ml = 2.4 / N;
+    function pattern(on) { const P = new Float64Array(NV); for (let i = 0; i < NV; i++) { let re = 0, im = 0; for (const n of on) { re += CT[n * NV + i]; im += STb[n * NV + i]; } P[i] = (re * re + im * im) / (on.length * on.length); } return P; }
+    function psl(P, u0) { let m = 0; for (let i = 0; i < NV; i++) { const u = vs[i] + u0; if (u < -1 || u > 1 || Math.abs(vs[i]) < ml) continue; m = Math.max(m, P[i]); } return 10 * Math.log10(m); }
+    const worst = on => { const P = pattern(on); return Math.max(...steer.map(u0 => psl(P, u0))); };
+    function decode(x) { const idx = []; for (let i = 0; i < x.length; i++) idx.push(i); idx.sort((a, b) => x[b] - x[a]); const on = [0, N - 1]; for (let i = 0; i < NT - 2; i++) on.push(idx[i] + 1); return on.sort((a, b) => a - b); }
+    const uni = []; for (let i = 0; i < NT; i++) uni.push(Math.round(i * (N - 1) / (NT - 1)));
+    let sw = null, hist = [], rand0 = null;
+    function init() {
+      const rn = rng(st.seed * 31 + 7); sw = [];
+      for (let p = 0; p < PART; p++) { const x = new Float64Array(N - 2).map(() => rn()); const v = new Float64Array(N - 2); const f = worst(decode(x)); sw.push({ x, v, bx: Float64Array.from(x), bf: f, f }); }
+      st.gbest = sw.reduce((a, b) => b.bf < a.bf ? b : a); st.gx = Float64Array.from(st.gbest.bx); st.gf = st.gbest.bf; st.rn = rn; st.it = 0;
+      rand0 = decode(sw[0].x); hist = [st.gf];
+    }
+    function step() {
+      if (!st.run) return;
+      const rn = st.rn;
+      for (let rep = 0; rep < 2 && st.it < ITER; rep++, st.it++) {
+        for (const p of sw) {
+          for (let i = 0; i < p.x.length; i++) { p.v[i] = 0.7 * p.v[i] + 1.5 * rn() * (p.bx[i] - p.x[i]) + 1.5 * rn() * (st.gx[i] - p.x[i]); p.x[i] = Math.min(1, Math.max(0, p.x[i] + p.v[i])); }
+          p.f = worst(decode(p.x)); if (p.f < p.bf) { p.bf = p.f; p.bx.set(p.x); } if (p.f < st.gf) { st.gf = p.f; st.gx.set(p.x); }
+        }
+        hist.push(st.gf);
+      }
+      draw();
+      if (st.it >= ITER) { st.run = false; b0.textContent = "Run PSO"; return; }
+      requestAnimationFrame(step);
+    }
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const best = decode(st.gx), rows = [[best, T.acc, "PSO thinning"], [rand0, T.line, "random"], [uni, T.E, "uniform sparse"]];
+      rows.forEach(([on, c, t], r) => {
+        const yy = R0.y + r * 24; ctx.fillStyle = T.grid; ctx.fillRect(R0.x, yy + 4, R0.w, 12);
+        ctx.fillStyle = c; on.forEach(n => ctx.fillRect(R0.x + n / (N - 1) * (R0.w - 2), yy + 2, 2, 16));
+        label(ctx, T, t, R0.x - 4, yy + 14, "right", T.muted, "10px Inter, sans-serif");
+      });
+      title(ctx, T, "Active elements on the 320-element grid (" + NT + " on)", R0.x, R0.y - 10);
+      const cut = on => { const P = pattern(on), xs = [], ys = []; for (let i = 0; i < NV; i++) if (vs[i] >= -1 && vs[i] <= 1) { xs.push(vs[i]); ys.push(10 * Math.log10(P[i] + 1e-9)); } return [xs, ys]; };
+      const [xs, yb] = cut(best), [, yr] = cut(rand0), [, yu] = cut(uni);
+      axes(ctx, T, R1, -1, 1, -30, 1, "sin θ (beam at broadside)", "dB", { nx: 4, ny: 3 });
+      plotLines(ctx, R1, xs, [{ y: yu, c: T.E, w: 1.2 }, { y: yr, c: T.line, w: 1.2 }, { y: yb, c: T.acc, w: 1.6 }], -1, 1, -30, 1);
+      title(ctx, T, "Beam patterns", R1.x, R1.y - 10);
+      axes(ctx, T, R2, 0, ITER, Math.floor(Math.min(...hist) - 1), Math.ceil(Math.max(...hist) + 0.5), "iteration", "worst PSL (dB)", { nx: 4, ny: 4 });
+      plotLines(ctx, R2, hist.map((_, i) => i), [{ y: hist, c: T.acc, w: 2 }], 0, ITER, Math.floor(Math.min(...hist) - 1), Math.ceil(Math.max(...hist) + 0.5));
+      title(ctx, T, "Swarm progress", R2.x, R2.y - 10);
+      readout.innerHTML = `Worst peak sidelobe over the three steering angles: PSO thinning <b>${fmt(st.gf, "dB")}</b> after ${st.it} iterations, random thinning ${fmt(worst(rand0), "dB")}, uniform sparse (5λ spacing) <b>${fmt(worst(uni), "dB")}</b> (grating lobes every 0.2 in sin θ). All three span the same aperture, so the mainlobe is equally narrow.`;
+    }
+    init(); draw(); onTheme(draw);
+  }
+
+  // ================================================================== C47. array geometry: beam depth, EBRD and axial sidelobes at a common aperture
+  function geomDemo(root) {
+    const W = 760, H = 430, lam = C0 / 15e9, k = 2 * Math.PI / lam;
+    const st = { g: "usa", D: 1.28, th: 0 };
+    const GEO = [["ula", "ULA (line)"], ["usa", "USA (filled square, D = diagonal)"], ["upca", "UPCA (filled disc)"], ["ucca", "UCCA (concentric rings)"], ["ucaw", "UCA on a wall"], ["ucac", "UCA in the users' plane"]];
+    const p0 = selectCtrl("Geometry", GEO, v => { st.g = v; upd(); }); p0.sel.value = "usa";
+    const s0 = sl("Aperture D (largest dimension)", 0.4, 1.6, 0.01, st.D, v => fmtL(v), v => { st.D = v; upd(); });
+    const s1 = sl("Beam azimuth θ", 0, 70, 1, st.th, v => v + "°", v => { st.th = v; upd(); });
+    const { ctx, readout } = setup(root, W, H, [p0.row, s0.row, s1.row],
+      "Six layouts with the same aperture D at 15 GHz, elements λ/2 apart, focused at d_F/40 in the horizontal plane. Left: the layout. Middle: the gain along the beam axis (exact response): beam depth and axial sidelobes. Right: for every layout, the spread σ of the squared element distances from the beam axis, and the EBRD ≈ 3.86 σ/λ it predicts.");
+    const R0 = { x: 20, y: 34, w: 170, h: 170 }, R1 = { x: 250, y: 34, w: 290, h: 340 }, R2 = { x: 600, y: 34, w: 140, h: 340 };
+    function layout(g, D) {
+      const P = [], h = lam / 2, R = D / 2;
+      if (g === "ula") for (let y = -R; y <= R + 1e-9; y += h) P.push([0, y, 0]);
+      else if (g === "usa") { const S = R / Math.SQRT2; for (let y = -S; y <= S + 1e-9; y += h) for (let z = -S; z <= S + 1e-9; z += h) P.push([0, y, z]); }
+      else if (g === "upca") for (let y = -R; y <= R + 1e-9; y += h) for (let z = -R; z <= R + 1e-9; z += h) { if (y * y + z * z <= R * R) P.push([0, y, z]); }
+      else if (g === "ucca") { P.push([0, 0, 0]); for (let rr = h; rr <= R + 1e-9; rr += h) { const m = Math.max(6, Math.round(2 * Math.PI * rr / h)); for (let i = 0; i < m; i++) P.push([0, rr * Math.cos(2 * Math.PI * i / m), rr * Math.sin(2 * Math.PI * i / m)]); } }
+      else { const m = Math.round(2 * Math.PI * R / h); for (let i = 0; i < m; i++) { const a = 2 * Math.PI * i / m; P.push(g === "ucaw" ? [0, R * Math.cos(a), R * Math.sin(a)] : [R * Math.cos(a), R * Math.sin(a), 0]); } }
+      return P;
+    }
+    function sigma(P, e) { let s1 = 0, s2 = 0; for (const p of P) { const pe = p[0] * e[0] + p[1] * e[1] + p[2] * e[2], d2 = p[0] ** 2 + p[1] ** 2 + p[2] ** 2 - pe * pe; s1 += d2; s2 += d2 * d2; } const m = s1 / P.length; return Math.sqrt(Math.max(0, s2 / P.length - m * m)); }
+    function upd() {
+      const T = theme(), th = st.th * Math.PI / 180, e = [Math.cos(th), Math.sin(th), 0], D = st.D, dF = 2 * D * D / lam, F = dF / 40;
+      const P = layout(st.g, D), N = P.length, dist = (p, r) => Math.hypot(r * e[0] - p[0], r * e[1] - p[1], r * e[2] - p[2]);
+      const pF = P.map(p => dist(p, F));
+      frame(ctx, T, W, H);
+      // layout sketch (wall arrays in y-z, the coplanar ring in x-y)
+      ctx.fillStyle = T.panel; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
+      const sc = (R0.w - 20) / D, cx = R0.x + R0.w / 2, cy = R0.y + R0.h / 2, stepN = Math.max(1, Math.floor(N / 2500));
+      ctx.fillStyle = T.acc;
+      for (let i = 0; i < N; i += stepN) { const p = P[i], a = st.g === "ucac" ? p[1] : p[1], b = st.g === "ucac" ? p[0] : p[2]; ctx.fillRect(cx + a * sc - 0.8, cy - b * sc - 0.8, 1.6, 1.6); }
+      label(ctx, T, st.g === "ucac" ? "top view (users' plane)" : "front view (wall)", R0.x + R0.w / 2, R0.y + R0.h + 14, "center", T.muted);
+      title(ctx, T, N + " elements", R0.x, R0.y - 10);
+      // axial cut
+      const L0 = Math.log10(F / 4), L1 = Math.log10(F * 30), xs = [], g = [];
+      for (let i = 0; i <= 220; i++) {
+        const L = L0 + (L1 - L0) * i / 220, r = Math.pow(10, L); let re = 0, im = 0;
+        for (let n = 0; n < N; n++) { const ph = k * (pF[n] - dist(P[n], r)); re += Math.cos(ph); im += Math.sin(ph); }
+        xs.push(L); g.push((re * re + im * im) / (N * N));
+      }
+      const gd = g.map(v => 10 * Math.log10(v + 1e-9));
+      let ic = 0; xs.forEach((L, i) => { if (Math.abs(L - Math.log10(F)) < Math.abs(xs[ic] - Math.log10(F))) ic = i; });
+      let a = ic; while (a > 0 && g[a - 1] < g[a]) a--; let b = ic; while (b < g.length - 1 && g[b + 1] < g[b]) b++;
+      let pslv = -99; g.forEach((v, i) => { if (i < a || i > b) pslv = Math.max(pslv, 10 * Math.log10(v + 1e-12)); });
+      let lo3 = ic; while (lo3 > 0 && g[lo3] >= 0.5) lo3--; let hi3 = ic; while (hi3 < g.length - 1 && g[hi3] >= 0.5) hi3++;
+      const bd = g[hi3] >= 0.5 ? Infinity : Math.pow(10, xs[hi3]) - Math.pow(10, xs[lo3]), nulls = gd.filter((v, i) => (i < a || i > b) && v < -30).length > 0;
+      logAx(ctx, T, R1, L0, L1, -30, 1, "distance along the beam", "gain (dB)", { ny: 3 });
+      hline(ctx, R1, mapY(R1, -3, -30, 1), T.line, [4, 3]);
+      if (pslv > -30) hline(ctx, R1, mapY(R1, pslv, -30, 1), T.H, [2, 3]);
+      plotLines(ctx, R1, xs, [{ y: gd, c: T.acc, w: 2 }], L0, L1, -30, 1);
+      mark(ctx, T, R1, mapX(R1, Math.log10(F), L0, L1), T.fg, "focus", 0, [1, 0]);
+      title(ctx, T, "Gain along the beam (θ = " + st.th + "°)", R1.x, R1.y - 10);
+      // sigma / EBRD bars for every geometry
+      const rows = GEO.map(([id, t]) => { const s = sigma(layout(id, D), e); return { id, t, s, E: 3.86 * s / lam }; });
+      const mx = Math.max(...rows.map(r => r.E), 1);
+      ctx.fillStyle = T.panel; ctx.fillRect(R2.x, R2.y, R2.w, R2.h);
+      rows.forEach((r, i) => {
+        const yy = R2.y + 8 + i * 55; ctx.fillStyle = r.id === st.g ? T.acc : T.line; ctx.fillRect(R2.x + 4, yy + 14, Math.max(1, (R2.w - 8) * r.E / mx), 12);
+        label(ctx, T, r.t.split(" (")[0] + (r.t.includes("wall") ? " (wall)" : r.t.includes("users") ? " (plane)" : ""), R2.x + 4, yy + 10, "left", T.fg, "600 10px Inter, sans-serif");
+        label(ctx, T, fmtL(r.E) + "  ·  σ = " + fmt(r.s / lam, "λ"), R2.x + 4, yy + 40, "left", T.muted, "10px Inter, sans-serif");
+      });
+      title(ctx, T, "EBRD ≈ 3.86 σ/λ", R2.x, R2.y - 10);
+      const me = rows.find(r => r.id === st.g);
+      readout.innerHTML = `${N} elements, D = ${fmtL(D)}, d_F = ${fmtL(dF)}, focus at ${fmtL(F)}. 3 dB beam depth <b>${isFinite(bd) ? fmtL(bd) : "∞"}</b>; peak axial sidelobe <b>${fmt(pslv, "dB")}</b>` +
+        `${nulls ? "; true axial nulls (below −30 dB)" : "; no deep axial nulls"}. σ = ${fmt(me.s / lam, "λ")} → EBRD ≈ <b>${fmtL(me.E)}</b>.`;
+    }
+    upd(); onTheme(upd);
+  }
+  // ================================================================== C48. lateral and axial sidelobes, and windows that suppress them
+  const WIN = {
+    uni: t => 1, ham: t => 0.54 + 0.46 * Math.cos(Math.PI * t), bla: t => 0.42 + 0.5 * Math.cos(Math.PI * t) + 0.08 * Math.cos(2 * Math.PI * t)
+  };
+  const nfWin = a => t => Math.abs(t) * a(2 * t * t - 1);     // far-field window a -> near-field window (axial pattern of the new = lateral pattern of the old)
+  function sllDemo(root) {
+    const W = 760, H = 440, lam = C0 / 15e9, k = 2 * Math.PI / lam, st = { arr: "ula", win: "ham" };
+    const OPT = { ula: [["uni", "uniform"], ["ham", "Hamming"], ["nfham", "NF-Hamming"], ["nfbla", "NF-Blackman"]], ura: [["uni", "uniform"], ["ham", "Hamming on both axes"], ["nfham", "NF-Hamming on both axes"], ["hyb", "Hybrid: Hamming × NF-Hamming"]] };
+    const p0 = selectCtrl("Array", [["ula", "ULA, 257 elements, focus at 5.12 D"], ["ura", "URA 127 × 127, focus at 2 D"]], v => { st.arr = v; fill(); upd(); });
+    const p1 = selectCtrl("Weights", OPT.ula, v => { st.win = v; upd(); });
+    function fill() { p1.sel.innerHTML = ""; OPT[st.arr].forEach(([v, t]) => p1.sel.append(el("option", { value: v }, [t]))); if (!OPT[st.arr].some(o => o[0] === st.win)) st.win = "uni"; p1.sel.value = st.win; }
+    p1.sel.value = "ham";
+    const { ctx, readout } = setup(root, W, H, [p0.row, p1.row],
+      "Exact focused-beam cuts at 15 GHz, elements λ/2 apart. Top left: the amplitude taper across the aperture (for the URA: horizontal axis solid, vertical axis dashed). Top right: the lateral (angle) cut through the focus. Bottom: the axial cut along the beam, in units of the beam-depth coordinate (1/r − 1/F)·EBRD. Uniform weights are drawn in grey for comparison.");
+    const R0 = { x: 58, y: 34, w: 300, h: 150 }, R1 = { x: 432, y: 34, w: 300, h: 150 }, R2 = { x: 58, y: 246, w: 674, h: 140 };
+    function wvec(N, f) { const w = new Float64Array(N); for (let n = 0; n < N; n++) w[n] = f(N > 1 ? 2 * n / (N - 1) - 1 : 0); return w; }
+    function cuts(N, w, F) {
+      const y = ulaPos(N, lam / 2), D = N * lam / 2, E = ebrdOf(D, lam, 0), wF = elDist(y, F, 0);
+      const af = (r, th) => { const q = elDist(y, r, th); let re = 0, im = 0, s = 0; for (let n = 0; n < N; n++) { const p = k * (wF[n] - q[n]); re += w[n] * Math.cos(p); im += w[n] * Math.sin(p); s += w[n]; } return (re * re + im * im) / (s * s); };
+      const us = [], lat = [], xs = [], ax = [];
+      for (let i = 0; i <= 240; i++) { const u = -24 / N + 48 / N * i / 240; us.push(u * N / 2); lat.push(af(F, Math.asin(u))); }
+      for (let i = 0; i <= 300; i++) { const x = -8 + 16 * i / 300, inv = 1 / F + x / E; xs.push(x); ax.push(inv > 0 ? af(1 / inv, 0) : NaN); }
+      return { us, lat, xs, ax, E };
+    }
+    const pslOf = (xs, g) => { let ic = g.findIndex(v => isFinite(v)); g.forEach((v, i) => { if (isFinite(v) && v > g[ic]) ic = i; }); let a = ic; while (a > 0 && isFinite(g[a - 1]) && g[a - 1] < g[a]) a--; let b = ic; while (b < g.length - 1 && g[b + 1] < g[b]) b++; let m = 0; g.forEach((v, i) => { if ((i < a || i > b) && isFinite(v)) m = Math.max(m, v); }); return m > 0 ? 10 * Math.log10(m) : -Infinity; };
+    const gainLoss = w => { let s = 0, s2 = 0; for (const v of w) { s += v; s2 += v * v; } return 10 * Math.log10(s * s / (w.length * s2)); };
+    function upd() {
+      const T = theme(); frame(ctx, T, W, H);
+      const ula = st.arr === "ula", N = ula ? 257 : 127, D = N * lam / 2, F = ula ? 5.12 * D : 2 * D;
+      let wx, wz = null;
+      if (ula) wx = wvec(N, st.win === "uni" ? WIN.uni : st.win === "ham" ? WIN.ham : st.win === "nfham" ? nfWin(WIN.ham) : nfWin(WIN.bla));
+      else { const fx = st.win === "uni" ? WIN.uni : st.win === "nfham" ? nfWin(WIN.ham) : WIN.ham, fz = st.win === "uni" ? WIN.uni : st.win === "ham" ? WIN.ham : nfWin(WIN.ham); wx = wvec(N, fx); wz = wvec(N, fz); }
+      const one = wvec(N, WIN.uni), cU = cuts(N, one, F), cX = cuts(N, wx, F), cZ = wz ? cuts(N, wz, F) : null;
+      // weights
+      const tt = []; for (let n = 0; n < N; n++) tt.push(2 * n / (N - 1) - 1);
+      const mxw = Math.max(...wx, ...(wz || [0]));
+      axes(ctx, T, R0, -1, 1, 0, 1.05, "position across the aperture", "amplitude", { nx: 4, ny: 2, fy: v => v.toFixed(1) });
+      plotLines(ctx, R0, tt, [{ y: Array.from(wx, v => v / mxw), c: T.acc, w: 2 }].concat(wz ? [{ y: Array.from(wz, v => v / mxw), c: T.amber, w: 2, dash: [6, 4] }] : []), -1, 1, 0, 1.05);
+      title(ctx, T, "Taper", R0.x, R0.y - 10);
+      // lateral (azimuth) cut: horizontal factor only; elevation: vertical factor only
+      const dB = a => a.map(v => 10 * Math.log10(v + 1e-9));
+      axes(ctx, T, R1, -12, 12, -60, 1, "angle offset (units of λ/D)", "dB", { nx: 4, ny: 4 });
+      plotLines(ctx, R1, cU.us, [{ y: dB(cU.lat), c: T.line, w: 1.2 }, { y: dB(cX.lat), c: T.acc, w: 1.8 }].concat(cZ ? [{ y: dB(cZ.lat), c: T.amber, w: 1.4, dash: [6, 4] }] : []), -12, 12, -60, 1);
+      title(ctx, T, ula ? "Lateral cut" : "Azimuth cut (solid), elevation cut (dashed)", R1.x, R1.y - 10);
+      // axial cut: product of the two axes for the URA
+      const axW = cZ ? cX.ax.map((v, i) => v * cZ.ax[i]) : cX.ax, axU = cZ ? cU.ax.map(v => v * v) : cU.ax;
+      axes(ctx, T, R2, -8, 8, -70, 1, "(1/r − 1/F) · EBRD   (negative = beyond the focus, positive = in front)", "dB", { nx: 8, ny: 4 });
+      plotLines(ctx, R2, cU.xs, [{ y: dB(axU), c: T.line, w: 1.2 }, { y: dB(axW), c: T.acc, w: 1.8 }], -8, 8, -70, 1);
+      title(ctx, T, "Axial cut", R2.x, R2.y - 10);
+      const pl = pslOf(cX.us, cX.lat), pa = pslOf(cX.xs, axW), pe = cZ ? pslOf(cZ.us, cZ.lat) : null, gl = gainLoss(wx) + (wz ? gainLoss(wz) : 0);
+      const fs = v => isFinite(v) ? fmt(v, "dB") : "none (no first minimum in view)";
+      readout.innerHTML = `Peak sidelobes: ${ula ? "lateral" : "azimuth"} <b>${fs(pl)}</b>, axial <b>${fs(pa)}</b>` + (cZ ? `, elevation <b>${fs(pe)}</b>` : "") +
+        ` (uniform: ${fs(pslOf(cU.us, cU.lat))} lateral, ${fs(pslOf(cU.xs, axU))} axial). Focal gain cost of the taper: <b>${fmt(gl, "dB")}</b>.`;
+    }
+    fill(); st.win = "ham"; p1.sel.value = "ham"; upd(); onTheme(upd);
+  }
+
+  // ================================================================== C49. amplitude-only nulling of a near-field jammer
+  function jamDemo(root) {
+    const W = 760, H = 430, lam = C0 / 15e9, k = 2 * Math.PI / lam, N = 128, y = ulaPos(N, lam / 2), D = N * lam / 2, rU = 4;
+    const st = { rj: 2.6, aj: 0, err: 0.02 };
+    const s0 = sl("Jammer distance", 1.5, 20, 0.05, st.rj, v => fmt(v, "m"), v => { st.rj = v; upd(); });
+    const s1 = sl("Jammer angle offset", -3, 3, 0.05, st.aj, v => fmt(v, "°"), v => { st.aj = v; upd(); });
+    const p0 = selectCtrl("Localisation error window", [["0", "none"], ["0.02", "±2 %"], ["0.05", "±5 %"]], v => { st.err = +v; upd(); });
+    p0.sel.value = "0.02";
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, p0.row],
+      "A 128-element ULA at 15 GHz (D = 1.28 m) focuses on a user at 4 m broadside with one RF chain. Phases stay matched to the user; only the element amplitudes (0 … 1) are optimised, here by projected gradient descent, to minimise the jammer gain over its uncertainty window (shaded). Left: the beam along the user direction, before (grey) and after (teal). Right, top: the cut across angle at the jammer's distance. Right, bottom: the amplitudes.");
+    const R0 = { x: 58, y: 34, w: 380, h: 340 }, R1 = { x: 492, y: 34, w: 240, h: 150 }, R2 = { x: 492, y: 244, w: 240, h: 130 };
+    const wU = elDist(y, rU, 0);
+    const z = (r, th) => { const q = elDist(y, r, th), re = new Float64Array(N), im = new Float64Array(N); for (let n = 0; n < N; n++) { const p = k * (wU[n] - q[n]); re[n] = Math.cos(p); im[n] = Math.sin(p); } return [re, im]; };
+    const gain = (b, Z) => { let re = 0, im = 0, s = 0; for (let n = 0; n < N; n++) { re += b[n] * Z[0][n]; im += b[n] * Z[1][n]; s += b[n]; } return (re * re + im * im) / (s * s); };
+    function windowPts() {
+      const pts = [], e = st.err, bw = lam / D;
+      for (const fr of e ? [-1, 0, 1] : [0]) for (const fa of e ? [-1, 0, 1] : [0]) pts.push(z(st.rj * (1 + fr * e), (st.aj * Math.PI / 180) + fa * e * 10 * bw));
+      return pts;
+    }
+    function optimise() {
+      const pts = windowPts();
+      const b = new Float64Array(N).fill(1); let lr = 0.5;
+      const f = bb => { let s = 0; for (const Z of pts) s += gain(bb, Z); return s / pts.length; };
+      let fv = f(b);
+      for (let it = 0; it < 500; it++) {
+        let S = 0; for (let n = 0; n < N; n++) S += b[n];
+        const g = new Float64Array(N);
+        for (const Z of pts) { let re = 0, im = 0; for (let n = 0; n < N; n++) { re += b[n] * Z[0][n]; im += b[n] * Z[1][n]; } const G2 = re * re + im * im; for (let n = 0; n < N; n++) g[n] += (2 * (re * Z[0][n] + im * Z[1][n]) / (S * S) - 2 * G2 / (S * S * S)) / pts.length; }
+        let gn = 0; for (let n = 0; n < N; n++) gn += g[n] * g[n]; gn = Math.sqrt(gn) || 1;
+        const nb = b.map((v, n) => Math.min(1, Math.max(0, v - lr * g[n] / gn))), nf = f(nb);
+        if (nf < fv) { b.set(nb); fv = nf; lr *= 1.15; } else lr *= 0.5;
+        if (lr < 1e-6) break;
+      }
+      return b;
+    }
+    function upd() {
+      const T = theme(), b = optimise(), one = new Float64Array(N).fill(1);
+      frame(ctx, T, W, H);
+      const L0 = Math.log10(1), L1 = Math.log10(40), xs = [], g0 = [], g1 = [];
+      for (let i = 0; i <= 320; i++) { const L = L0 + (L1 - L0) * i / 320, Z = z(Math.pow(10, L), 0); xs.push(L); g0.push(10 * Math.log10(gain(one, Z) + 1e-12)); g1.push(10 * Math.log10(gain(b, Z) + 1e-12)); }
+      logAx(ctx, T, R0, L0, L1, -70, 1, "distance along the user direction", "gain (dB)", { ny: 7 });
+      if (Math.abs(st.aj) < 1e-9) { ctx.fillStyle = T.dark ? "rgba(255,123,138,.15)" : "rgba(194,24,91,.10)"; const a = mapX(R0, Math.log10(st.rj * (1 - st.err)), L0, L1), bb = mapX(R0, Math.log10(st.rj * (1 + st.err)), L0, L1); ctx.fillRect(a - 1, R0.y, bb - a + 2, R0.h); }
+      plotLines(ctx, R0, xs, [{ y: g0, c: T.line, w: 1.2 }, { y: g1, c: T.acc, w: 1.8 }], L0, L1, -70, 1);
+      mark(ctx, T, R0, mapX(R0, Math.log10(rU), L0, L1), T.fg, "user", 0, [1, 0]);
+      mark(ctx, T, R0, mapX(R0, Math.log10(st.rj), L0, L1), T.H, "jammer", 1);
+      title(ctx, T, "Beam along the user direction", R0.x, R0.y - 10);
+      const bw = lam / D, us = [], l0 = [], l1 = [];
+      for (let i = 0; i <= 200; i++) { const u = Math.sin(st.aj * Math.PI / 180) - 12 * bw + 24 * bw * i / 200, Z = z(st.rj, Math.asin(u)); us.push(u); l0.push(10 * Math.log10(gain(one, Z) + 1e-12)); l1.push(10 * Math.log10(gain(b, Z) + 1e-12)); }
+      axes(ctx, T, R1, us[0], us[us.length - 1], -70, 1, "sin θ at the jammer distance", "dB", { nx: 3, ny: 3, fx: v => v.toFixed(3), fy: v => v.toFixed(0) });
+      plotLines(ctx, R1, us, [{ y: l0, c: T.line, w: 1.2 }, { y: l1, c: T.acc, w: 1.8 }], us[0], us[us.length - 1], -70, 1);
+      vline(ctx, R1, mapX(R1, Math.sin(st.aj * Math.PI / 180), us[0], us[us.length - 1]), T.H, [3, 3]);
+      title(ctx, T, "Across angle at " + fmt(st.rj, "m"), R1.x, R1.y - 10);
+      const idx = []; for (let n = 0; n < N; n++) idx.push(n);
+      axes(ctx, T, R2, 0, N - 1, 0, 1.05, "element", "amplitude", { nx: 4, ny: 2, fy: v => v.toFixed(1) });
+      plotLines(ctx, R2, idx, [{ y: Array.from(b), c: T.acc, w: 1.6 }], 0, N - 1, 0, 1.05);
+      title(ctx, T, "Optimised amplitudes", R2.x, R2.y - 10);
+      const pw = windowPts(), j0 = 10 * Math.log10(Math.max(...pw.map(Z => gain(one, Z)))), j1 = 10 * Math.log10(Math.max(...pw.map(Z => gain(b, Z))) + 1e-12);
+      let S = 0, S2 = 0; for (const v of b) { S += v; S2 += v * v; }
+      readout.innerHTML = `Jammer gain relative to the user: <b>${fmt(j0, "dB")}</b> with uniform amplitudes, <b>${fmt(j1, "dB")}</b> after optimisation (worst over the window shown on the left). ` +
+        `Array gain toward the user: <b>${fmt(20 * Math.log10(S / N), "dB")}</b> relative to all elements at full amplitude; SNR loss with the same noise per element ${fmt(10 * Math.log10(S * S / (N * S2)), "dB")}.`;
+    }
+    upd(); onTheme(upd);
+  }
+
+  // ================================================================== C50. wideband hybrid arrays: beam split and how many RF chains
+  function wbDemo(root) {
+    const W = 760, H = 450, fc = 28e9, lam = C0 / fc, N = 256, d = lam / 2, D = N * d, y = ulaPos(N, d), M = 96, NF = 81;
+    const st = { W: 3e9, lr: Math.log10(10 * D), phi: 60, K: 8, arch: "sub" };
+    const s0 = sl("Bandwidth W", 0.2, 6, 0.1, 3, v => fmt(v, "GHz"), v => { st.W = v * 1e9; upd(); });
+    const s1 = sl("Focus distance", Math.log10(0.3), Math.log10(200), 0.005, st.lr, v => fmtL(Math.pow(10, v)) + " (" + fmt(Math.pow(10, v) / D) + " L)", v => { st.lr = v; upd(); });
+    const s2 = sl("Focus angle φ₀", 0, 80, 1, st.phi, v => v + "°", v => { st.phi = v; upd(); });
+    const p0 = selectCtrl("RF chains K", [1, 2, 4, 8, 16, 32, 64].map(v => [String(v), String(v)]), v => { st.K = +v; upd(); });
+    const p1 = selectCtrl("Architecture", [["sub", "sub-connected (one subarray per chain)"], ["full", "fully connected (best K analog beams)"]], v => { st.arch = v; upd(); });
+    p0.sel.value = "8";
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, p0.row, p1.row],
+      "256-element ULA at 28 GHz (L = 1.37 m). Phase shifters are set at the carrier; the digital stage adapts per subcarrier. Top left: the gain at the focus across the band, relative to the full array gain, with one chain (grey) and with K chains (teal). Top right: eigenvalues of the band's space-frequency correlation matrix: a fully connected array needs about as many chains as there are large eigenvalues, α = W·(longest − shortest path)/c. Bottom: where each frequency would focus with fixed phase shifters (beam split), seen from above.");
+    const R0 = { x: 58, y: 34, w: 300, h: 150 }, R1 = { x: 432, y: 34, w: 300, h: 150 }, R2 = { x: 58, y: 250, w: 674, h: 150 };
+    let cache = { key: "" };
+    function eig(r0, phi, Wb) {
+      const key = [r0, phi, Wb].join(); if (cache.key === key) return cache;
+      const ym = ulaPos(M, D / M), rm = elDist(ym, r0, phi), S = new Float64Array(M * M);
+      for (let a = 0; a < M; a++) for (let b = 0; b < M; b++) S[a * M + b] = sinc(Wb * (rm[a] - rm[b]) / C0);
+      const { w, V } = jacobiEig(S, M), ord = w.map((v, i) => i).sort((a, b) => w[b] - w[a]);
+      cache = { key, rm, lam: ord.map(i => w[i]), vec: ord.map(i => { const v = new Float64Array(M); for (let m = 0; m < M; m++) v[m] = V[m * M + i]; return v; }) };
+      return cache;
+    }
+    function upd() {
+      const T = theme(), r0 = Math.pow(10, st.lr), phi = st.phi * Math.PI / 180, Wb = st.W, K = st.K, rn = elDist(y, r0, phi);
+      frame(ctx, T, W, H);
+      const fs = [], gK = [], g1 = [];
+      const E = st.arch === "full" ? eig(r0, phi, Wb) : null;
+      for (let i = 0; i < NF; i++) {
+        const df = -Wb / 2 + Wb * i / (NF - 1); fs.push(df / 1e9);
+        const subGain = KK => { let s = 0; const L = N / KK; for (let kk = 0; kk < KK; kk++) { let re = 0, im = 0; for (let n = kk * L; n < (kk + 1) * L; n++) { const p = -2 * Math.PI * df * rn[n] / C0; re += Math.cos(p); im += Math.sin(p); } s += re * re + im * im; } return s * KK / (N * N); };
+        g1.push(10 * Math.log10(subGain(1)));
+        if (st.arch === "sub") gK.push(10 * Math.log10(subGain(K)));
+        else { let s = 0; for (let q = 0; q < Math.min(K, M); q++) { let re = 0, im = 0; const v = E.vec[q]; for (let m = 0; m < M; m++) { const p = -2 * Math.PI * df * E.rm[m] / C0; re += v[m] * Math.cos(p); im += v[m] * Math.sin(p); } s += re * re + im * im; } gK.push(10 * Math.log10(s / M + 1e-12)); }
+      }
+      axes(ctx, T, R0, -Wb / 2e9, Wb / 2e9, -15, 1, "frequency offset (GHz)", "gain (dB)", { nx: 4, ny: 3 });
+      hline(ctx, R0, mapY(R0, -3, -15, 1), T.H, [4, 3]);
+      plotLines(ctx, R0, fs, [{ y: g1, c: T.line, w: 1.4 }, { y: gK, c: T.acc, w: 2.2 }], -Wb / 2e9, Wb / 2e9, -15, 1);
+      title(ctx, T, "Gain at the focus across the band", R0.x, R0.y - 10);
+      // eigenvalues
+      const Ec = eig(r0, phi, Wb), nE = 40, lam0 = Ec.lam[0], idx = [], ev = [];
+      for (let i = 0; i < nE; i++) { idx.push(i + 1); ev.push(Ec.lam[i] / lam0); }
+      const dp = Math.max(...rn), xs0 = r0 * Math.sin(phi), dm = Math.abs(xs0) <= D / 2 ? r0 * Math.cos(phi) : Math.min(...[rn[0], rn[N - 1]]), alpha = Wb * (dp - dm) / C0;
+      axes(ctx, T, R1, 0, nE, 0, 1.05, "eigenvalue index", "λᵢ / λ₁", { nx: 4, ny: 2, fy: v => v.toFixed(1) });
+      const bw = R1.w / nE; ev.forEach((v, i) => { ctx.fillStyle = i < K ? T.acc : T.line; const Y = mapY(R1, v, 0, 1.05); ctx.fillRect(R1.x + i * bw + 1, Y, bw - 2, R1.y + R1.h - Y); });
+      mark(ctx, T, R1, mapX(R1, alpha, 0, nE), T.H, "α = " + fmt(alpha), 0);
+      title(ctx, T, "Space-frequency eigenvalues", R1.x, R1.y - 10);
+      // beam split map (top view)
+      const sc = R2.h / Math.max(r0 * 1.6, D), ox = R2.x + R2.w / 2, oy = R2.y + R2.h - 6;
+      ctx.save(); ctx.beginPath(); ctx.rect(R2.x, R2.y, R2.w, R2.h); ctx.clip();
+      ctx.fillStyle = T.panel; ctx.fillRect(R2.x, R2.y, R2.w, R2.h);
+      ctx.strokeStyle = T.fg; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(ox - D / 2 * sc, oy); ctx.lineTo(ox + D / 2 * sc, oy); ctx.stroke();
+      const cols = [T.E, T.acc, T.fg, T.amber, T.H];
+      [-1, -0.5, 0, 0.5, 1].forEach((q, i) => {
+        const del = q * Wb / 2 / fc, s = Math.sin(phi) / (1 + del), th = Math.asin(Math.max(-1, Math.min(1, s))), r = r0 * (1 + del) * Math.cos(th) ** 2 / Math.max(1e-9, Math.cos(phi) ** 2);
+        const X = ox + r * Math.sin(th) * sc, Y = oy - r * Math.cos(th) * sc;
+        ctx.strokeStyle = cols[i]; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(X, Y); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = cols[i]; ctx.beginPath(); ctx.arc(X, Y, 5, 0, 7); ctx.fill();
+        label(ctx, T, (q * Wb / 2e9 >= 0 ? "+" : "") + fmt(q * Wb / 2e9, "GHz"), X + 7, Y - 4, "left", cols[i]);
+      });
+      ctx.restore();
+      title(ctx, T, "Focal points of five frequencies with fixed phase shifters (array at the bottom, to scale)", R2.x, R2.y - 10);
+      // required counts
+      const minG = arr => Math.min(...arr);
+      let needSub = "> 64"; for (const KK of [1, 2, 4, 8, 16, 32, 64]) { let mn = 0; const L = N / KK; let worst = 1; for (const q of [-1, -0.75, -0.5, 0.5, 0.75, 1]) { const df = q * Wb / 2; let s = 0; for (let kk = 0; kk < KK; kk++) { let re = 0, im = 0; for (let n = kk * L; n < (kk + 1) * L; n++) { const p = -2 * Math.PI * df * rn[n] / C0; re += Math.cos(p); im += Math.sin(p); } s += re * re + im * im; } worst = Math.min(worst, s * KK / (N * N)); } if (worst >= 0.5) { needSub = String(KK); break; } }
+      let cum = 0, needFull = M; for (let i = 0; i < M; i++) { cum += Ec.lam[i]; if (cum >= 0.95 * M) { needFull = i + 1; break; } }
+      readout.innerHTML = `Focus at ${fmtL(r0)} (${fmt(r0 / D)} L), φ₀ = ${st.phi}°, W = ${fmt(Wb / 1e9, "GHz")}. With K = ${K} ${st.arch === "sub" ? "sub-connected" : "fully connected"} chains the worst gain across the band is <b>${fmt(minG(gK), "dB")}</b> (one chain: ${fmt(minG(g1), "dB")}). ` +
+        `Chains needed: sub-connected <b>${needSub}</b> (worst band edge within 3 dB); fully connected <b>${needFull}</b> (95 % of the band-averaged gain); closed form α = <b>${fmt(alpha)}</b>.`;
+    }
+    upd(); onTheme(upd);
+  }
 
   // ------------------------------------------------------------------ bootstrap
   const DEMOS = {
@@ -3422,7 +3810,8 @@
     "c-isi": isiDemo, "c-ofdm2": ofdmDemo, "c-ici": iciDemo, "c-div": diversityDemo, "c-cap": capacityDemo, "c-wf": waterDemo, "c-ma": maDemo,
     "c-tdd": tddDemo, "c-muflow": muFlowDemo, "c-harden": hardenDemo, "c-fav": favDemo, "c-precode": precodeDemo, "c-combine": combineDemo, "c-hybrid": hybridDemo, "c-pilotc": pilotDemo, "c-scaling": scalingDemo,
     "c-nfmodels": nfModelsDemo, "c-reactive": reactiveDemo, "c-amp": ampDemo, "c-rayleigh": rayleighDemo, "c-ebrd": ebrdDemo, "c-bmap": boundaryMapDemo,
-    "c-dof": dofDemo, "c-losmimo": losMimoDemo, "c-ldma": ldmaDemo, "c-polar": polarDemo, "c-omp": ompDemo, "c-bt": btDemo
+    "c-dof": dofDemo, "c-losmimo": losMimoDemo, "c-ldma": ldmaDemo, "c-polar": polarDemo, "c-omp": ompDemo, "c-bt": btDemo,
+    "c-sparse": sparseDemo, "c-thin": thinDemo, "c-geom": geomDemo, "c-sll": sllDemo, "c-jam": jamDemo, "c-wb": wbDemo
   };
   function init() {
     document.querySelectorAll(".nf-demo:not([data-ready])").forEach(root => {

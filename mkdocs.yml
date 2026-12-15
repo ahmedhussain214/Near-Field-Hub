@@ -171,9 +171,13 @@ nav:
           - "The Polar Codebook: Sampling Angle and Distance": blog/communication/polar-codebook.md
           - "Near-Field Channel Estimation with a Hybrid Array": blog/communication/near-field-channel-estimation.md
           - "Near-Field Beam Training with a Far-Field Sweep (CI-DFT)": blog/communication/near-field-beam-training.md
-          - Array Geometries: blog/communication/array-geometries.md
+          - "Sparse and Modular Arrays: Grating Lobes in Angle and Range": blog/communication/sparse-modular-arrays.md
+          - "Reconfigurable Array Thinning": blog/communication/array-thinning.md
+          - "Array Geometry: ULA, URA and Circular Arrays": blog/communication/array-geometries.md
+          - "Near-Field Sidelobes: Lateral, Axial and How to Suppress Both": blog/communication/near-field-sidelobes.md
+          - "Nulling a Near-Field Jammer (PINNS-Net)": blog/communication/jammer-nulling.md
+          - "Wideband Hybrid Arrays: Beam Split and How Many RF Chains": blog/communication/wideband.md
           - Visibility Regions: blog/communication/visibility-regions.md
-          - Wideband Near Field: blog/communication/wideband.md
       - Sensing:
           - blog/sensing/index.md
           - "What a Radar Measures": blog/sensing/radar-introduction.md

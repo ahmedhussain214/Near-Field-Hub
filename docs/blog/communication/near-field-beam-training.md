@@ -75,4 +75,4 @@ array.
 
 ---
 
-:octicons-arrow-left-24: [Near-Field Channel Estimation with a Hybrid Array](near-field-channel-estimation.md)
+:octicons-arrow-left-24: [Near-Field Channel Estimation with a Hybrid Array](near-field-channel-estimation.md) &nbsp;·&nbsp; [Sparse and Modular Arrays: Grating Lobes in Angle and Range](sparse-modular-arrays.md) :octicons-arrow-right-24:

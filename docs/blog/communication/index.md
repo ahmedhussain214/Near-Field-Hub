@@ -76,17 +76,21 @@ arrays. Each post has an interactive demo; the maths sits in collapsible boxes.
 | 4 | [The Polar Codebook: Sampling Angle and Distance](polar-codebook.md) | <span class="nf-status ready">published</span> |
 | 5 | [Near-Field Channel Estimation with a Hybrid Array](near-field-channel-estimation.md) | <span class="nf-status ready">published</span> |
 | 6 | [Near-Field Beam Training with a Far-Field Sweep (CI-DFT)](near-field-beam-training.md) | <span class="nf-status ready">published</span> |
+| 7 | [Sparse and Modular Arrays: Grating Lobes in Angle and Range](sparse-modular-arrays.md) | <span class="nf-status ready">published</span> |
+| 8 | [Reconfigurable Array Thinning](array-thinning.md) | <span class="nf-status ready">published</span> |
+| 9 | [Array Geometry: ULA, URA and Circular Arrays](array-geometries.md) | <span class="nf-status ready">published</span> |
+| 10 | [Near-Field Sidelobes: Lateral, Axial and How to Suppress Both](near-field-sidelobes.md) | <span class="nf-status ready">published</span> |
+| 11 | [Nulling a Near-Field Jammer (PINNS-Net)](jammer-nulling.md) | <span class="nf-status ready">published</span> |
+| 12 | [Wideband Hybrid Arrays: Beam Split and How Many RF Chains](wideband.md) | <span class="nf-status ready">published</span> |
 
 **Coming next**
 
-- **Part 6, continued.** Sparse, modular and thinned arrays, array geometry, near-field sidelobes and their suppression, jammer nulling, and wideband hybrid arrays.
+- **Visibility regions** (spatial non-stationarity across very large arrays).
 
-**Near-field outlines (being rewritten in the rest of Part 6)**
+**Outlines**
 
 | Post | Status |
 |---|---|
-| [Array Geometries](array-geometries.md) | <span class="nf-status">outline</span> |
 | [Visibility Regions](visibility-regions.md) | <span class="nf-status">outline</span> |
-| [Wideband Near Field](wideband.md) | <span class="nf-status">outline</span> |
 
 [:octicons-arrow-left-24: All categories](../index.md)
