@@ -55,16 +55,25 @@ arrays. Each post has an interactive demo; the maths sits in collapsible boxes.
 | 8 | [Pilot Contamination](pilot-contamination.md) | <span class="nf-status ready">published</span> |
 | 9 | [Spectral Efficiency and Power Scaling Laws](massive-mimo-scaling.md) | <span class="nf-status ready">published</span> |
 
+**Part 5: Near-field models and boundaries**
+
+| # | Post | Status |
+|---|---|---|
+| 1 | [PW, USW and NUSW: Three Near-Field Channel Models](nf-channel-models.md) | <span class="nf-status ready">published</span> |
+| 2 | [The Reactive Near Field: λ/2π and 0.62√(D³/λ)](reactive-near-field.md) | <span class="nf-status ready">published</span> |
+| 3 | [1.2D, 2D and the Uniform-Power Distance](amplitude-boundaries.md) | <span class="nf-status ready">published</span> |
+| 4 | [The Rayleigh Distance and the Effective Rayleigh Distance](rayleigh-distance.md) | <span class="nf-status ready">published</span> |
+| 5 | [The EBRD: Where Beamfocusing Ends](ebrd.md) | <span class="nf-status ready">published</span> |
+| 6 | [Near-Field Boundaries at a Glance](regions-and-boundaries.md) | <span class="nf-status ready">published</span> |
+
 **Coming next**
 
-- **Part 5: Near-field models and boundaries.** Plane, uniform spherical and non-uniform spherical waves; λ/2π, the Fresnel distance, 1.2D, 2D, the Rayleigh distance and the EBRD.
 - **Part 6: Near-field communication.** Range multiplexing, degrees of freedom, polar codebooks, channel estimation, beam training, sparse arrays, sidelobes, jammer nulling and wideband hybrid arrays.
 
-**Near-field outlines (being rewritten in Parts 5 and 6)**
+**Near-field outlines (being rewritten in Part 6)**
 
 | Post | Status |
 |---|---|
-| [Regions & Boundaries](regions-and-boundaries.md) | <span class="nf-status">outline</span> |
 | [Degrees of Freedom](degrees-of-freedom.md) | <span class="nf-status">outline</span> |
 | [Near-Field Capacity](capacity.md) | <span class="nf-status">outline</span> |
 | [Array Geometries](array-geometries.md) | <span class="nf-status">outline</span> |

@@ -74,4 +74,4 @@ than they save. Antenna arrays that large, at high frequencies, are also physica
 
 ---
 
-:octicons-arrow-left-24: [Pilot Contamination](pilot-contamination.md)
+:octicons-arrow-left-24: [Pilot Contamination](pilot-contamination.md) &nbsp;·&nbsp; [PW, USW and NUSW: Three Near-Field Channel Models](nf-channel-models.md) :octicons-arrow-right-24:

@@ -107,7 +107,12 @@ one another, but each post states what it assumes, so you can also jump straight
 | [Types of Precoders: Linear, Nonlinear and Hybrid](communication/precoder-types.md) | Communication | <span class="nf-status ready">published</span> |
 | [Pilot Contamination](communication/pilot-contamination.md) | Communication | <span class="nf-status ready">published</span> |
 | [Spectral Efficiency and Power Scaling Laws](communication/massive-mimo-scaling.md) | Communication | <span class="nf-status ready">published</span> |
-| [Regions & Boundaries](communication/regions-and-boundaries.md) | Communication | <span class="nf-status">outline</span> |
+| [PW, USW and NUSW: Three Near-Field Channel Models](communication/nf-channel-models.md) | Communication | <span class="nf-status ready">published</span> |
+| [The Reactive Near Field: λ/2π and 0.62√(D³/λ)](communication/reactive-near-field.md) | Communication | <span class="nf-status ready">published</span> |
+| [1.2D, 2D and the Uniform-Power Distance](communication/amplitude-boundaries.md) | Communication | <span class="nf-status ready">published</span> |
+| [The Rayleigh Distance and the Effective Rayleigh Distance](communication/rayleigh-distance.md) | Communication | <span class="nf-status ready">published</span> |
+| [The EBRD: Where Beamfocusing Ends](communication/ebrd.md) | Communication | <span class="nf-status ready">published</span> |
+| [Near-Field Boundaries at a Glance](communication/regions-and-boundaries.md) | Communication | <span class="nf-status ready">published</span> |
 | [Degrees of Freedom](communication/degrees-of-freedom.md) | Communication | <span class="nf-status">outline</span> |
 | [Near-Field Capacity](communication/capacity.md) | Communication | <span class="nf-status">outline</span> |
 | [Array Geometries](communication/array-geometries.md) | Communication | <span class="nf-status">outline</span> |

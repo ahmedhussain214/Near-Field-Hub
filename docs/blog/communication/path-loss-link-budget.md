@@ -34,7 +34,7 @@ This is free-space path loss (FSPL). Two things follow:
 
 The second loss is recovered with **gain**. For a fixed physical aperture, gain grows as $1/\lambda^2$, so an array of fixed
 size at 28 GHz holds 64 times more elements than at 3.5 GHz. That is why millimetre-wave systems use large arrays, and why
-those arrays quickly become [large compared with the link distance](index.md) (Part 5).
+those arrays quickly become [large compared with the link distance](nf-channel-models.md) (Part 5).
 
 ## 2. Real environments: exponent and shadowing
 

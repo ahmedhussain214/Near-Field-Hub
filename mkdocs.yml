@@ -159,7 +159,12 @@ nav:
           - "Types of Precoders: Linear, Nonlinear and Hybrid": blog/communication/precoder-types.md
           - "Pilot Contamination": blog/communication/pilot-contamination.md
           - "Spectral Efficiency and Power Scaling Laws": blog/communication/massive-mimo-scaling.md
-          - Regions & Boundaries: blog/communication/regions-and-boundaries.md
+          - "PW, USW and NUSW: Three Near-Field Channel Models": blog/communication/nf-channel-models.md
+          - "The Reactive Near Field: λ/2π and 0.62√(D³/λ)": blog/communication/reactive-near-field.md
+          - "1.2D, 2D and the Uniform-Power Distance": blog/communication/amplitude-boundaries.md
+          - "The Rayleigh Distance and the Effective Rayleigh Distance": blog/communication/rayleigh-distance.md
+          - "The EBRD: Where Beamfocusing Ends": blog/communication/ebrd.md
+          - "Near-Field Boundaries at a Glance": blog/communication/regions-and-boundaries.md
           - Degrees of Freedom: blog/communication/degrees-of-freedom.md
           - Near-Field Capacity: blog/communication/capacity.md
           - Array Geometries: blog/communication/array-geometries.md
