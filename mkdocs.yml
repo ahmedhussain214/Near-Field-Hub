@@ -177,7 +177,7 @@ nav:
           - "Near-Field Sidelobes: Lateral, Axial and How to Suppress Both": blog/communication/near-field-sidelobes.md
           - "Nulling a Near-Field Jammer (PINNS-Net)": blog/communication/jammer-nulling.md
           - "Wideband Hybrid Arrays: Beam Split and How Many RF Chains": blog/communication/wideband.md
-          - Visibility Regions: blog/communication/visibility-regions.md
+          - "Visibility Regions: When Users See Only Part of the Array": blog/communication/visibility-regions.md
       - Sensing:
           - blog/sensing/index.md
           - "What a Radar Measures": blog/sensing/radar-introduction.md

@@ -3801,6 +3801,80 @@
     }
     upd(); onTheme(upd);
   }
+  // ================================================================== C51. visibility regions: a blocker hides part of a large array
+  function vrDemo(root) {
+    const W = 760, H = 440, lam = C0 / 28e9, k = 2 * Math.PI / lam, N = 512, y = ulaPos(N, lam / 2), D = N * lam / 2;
+    const st = { ya: -0.6, yb: 0.9, r: 4, xb: 0.5, cb: 0, wb: 0.8, snr: 10, pre: "zf" };
+    const s0 = sl("User A position along the array", -3, 3, 0.05, st.ya, v => fmt(v, "m"), v => { st.ya = v; upd(); });
+    const s1 = sl("User B position along the array", -3, 3, 0.05, st.yb, v => fmt(v, "m"), v => { st.yb = v; upd(); });
+    const s2 = sl("Users' distance from the array", 1, 15, 0.1, st.r, v => fmt(v, "m"), v => { st.r = v; upd(); });
+    const s3 = sl("Blocker distance (fraction of the users')", 0.1, 0.9, 0.01, st.xb, v => fmt(v * 100, "%"), v => { st.xb = v; upd(); });
+    const s4 = sl("Blocker centre", -3, 3, 0.05, st.cb, v => fmt(v, "m"), v => { st.cb = v; upd(); });
+    const s5 = sl("Blocker width", 0, 2, 0.02, st.wb, v => fmt(v, "m"), v => { st.wb = v; upd(); });
+    const p0 = selectCtrl("Precoder", [["zf", "regularised zero forcing"], ["mrt", "maximum ratio"]], v => { st.pre = v; upd(); });
+    const s6 = sl("Transmit SNR per user", -10, 30, 1, st.snr, v => v + " dB", v => { st.snr = v; upd(); });
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, s3.row, s4.row, s5.row, p0.row, s6.row],
+      "A 512-element array at 28 GHz (D = " + fmtL(D) + ") along the bottom, two users in line of sight, and a blocker (grey). Each antenna either sees a user or is shadowed: the antennas that see a user form its visibility region. Left: the scene from above, to scale. Right, top: power each antenna receives from each user (exact spherical channel, shadowed antennas get nothing). Right, bottom: rates with the blocker (solid) and without it (dashed), and how much the two users' channels overlap.");
+    const R0 = { x: 20, y: 34, w: 330, h: 370 }, R1 = { x: 432, y: 34, w: 300, h: 150 }, R2 = { x: 432, y: 250, w: 300, h: 150 };
+    // does the segment from array element (0, yn) to user (r, yu) cross the blocker segment x = xb, |y - cb| <= wb/2 ?
+    const blocked = (yn, yu, r) => { const xb = st.xb * r, yx = yn + (yu - yn) * xb / r; return st.wb > 0 && Math.abs(yx - st.cb) <= st.wb / 2; };
+    function chan(yu, r, useBlock) {
+      const re = new Float64Array(N), im = new Float64Array(N); let vis = 0;
+      for (let n = 0; n < N; n++) {
+        if (useBlock && blocked(y[n], yu, r)) continue;
+        const d = Math.hypot(r, yu - y[n]), a = r / d, p = -k * d; re[n] = a * Math.cos(p); im[n] = a * Math.sin(p); vis++;
+      }
+      return { re, im, vis };
+    }
+    function rates(A, B) {
+      const K = 2, Hr = new Float64Array(N * K), Hi = new Float64Array(N * K);
+      [A, B].forEach((c, j) => { for (let n = 0; n < N; n++) { Hr[n * K + j] = c.re[n]; Hi[n * K + j] = c.im[n]; } });
+      const P = K * Math.pow(10, st.snr / 10), [Wr, Wi] = precoder(Hr, Hi, N, K, st.pre === "zf" ? "rzf" : "mrt", P);
+      return dlSinr(Hr, Hi, Wr, Wi, N, K, P).sinr.map(s => Math.log2(1 + s));
+    }
+    const corr = (A, B) => { const [cr, ci] = cdot(A.re, A.im, B.re, B.im); let a = 0, b = 0; for (let n = 0; n < N; n++) { a += A.re[n] ** 2 + A.im[n] ** 2; b += B.re[n] ** 2 + B.im[n] ** 2; } return a && b ? (cr * cr + ci * ci) / (a * b) : 0; };
+    function upd() {
+      const T = theme(), r = st.r, A = chan(st.ya, r, true), B = chan(st.yb, r, true), A0 = chan(st.ya, r, false), B0 = chan(st.yb, r, false);
+      frame(ctx, T, W, H);
+      // scene
+      const span = Math.max(3.2, D / 2 + 0.2), sc = Math.min(R0.w / (2 * span), (R0.h - 20) / (r * 1.08)), ox = R0.x + R0.w / 2, oy = R0.y + R0.h - 8;
+      const X = yy => ox + yy * sc, Y = xx => oy - xx * sc;
+      ctx.fillStyle = T.panel; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
+      ctx.save(); ctx.beginPath(); ctx.rect(R0.x, R0.y, R0.w, R0.h); ctx.clip();
+      [[st.ya, A, T.acc], [st.yb, B, T.amber]].forEach(([yu, c, col]) => {
+        ctx.fillStyle = col; ctx.globalAlpha = 0.10; ctx.beginPath();
+        // visible fan: draw rays from visible antennas (sampled)
+        for (let n = 0; n < N; n += 8) if (c.re[n] || c.im[n]) { ctx.moveTo(X(y[n]), oy); ctx.lineTo(X(yu), Y(r)); }
+        ctx.globalAlpha = 0.25; ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
+      });
+      ctx.fillStyle = T.line; ctx.fillRect(X(st.cb - st.wb / 2), Y(st.xb * r) - 3, st.wb * sc, 6);
+      ctx.strokeStyle = T.fg; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(X(-D / 2), oy); ctx.lineTo(X(D / 2), oy); ctx.stroke();
+      [[st.ya, T.acc, "A"], [st.yb, T.amber, "B"]].forEach(([yu, col, t]) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(yu), Y(r), 6, 0, 7); ctx.fill(); label(ctx, T, t, X(yu) + 9, Y(r) + 4, "left", col, "600 11px Inter, sans-serif"); });
+      ctx.restore();
+      title(ctx, T, "Scene from above (array at the bottom)", R0.x, R0.y - 10);
+      // per-antenna power
+      const xs = Array.from(y), pa = [], pb = [];
+      for (let n = 0; n < N; n++) { pa.push(10 * Math.log10(A.re[n] ** 2 + A.im[n] ** 2 + 1e-6)); pb.push(10 * Math.log10(B.re[n] ** 2 + B.im[n] ** 2 + 1e-6)); }
+      axes(ctx, T, R1, -D / 2, D / 2, -12, 1, "antenna position along the array (m)", "power (dB)", { nx: 4, ny: 3, fx: v => v.toFixed(2) });
+      plotLines(ctx, R1, xs, [{ y: pa, c: T.acc, w: 2 }, { y: pb, c: T.amber, w: 2, dash: [5, 3] }], -D / 2, D / 2, -12, 1);
+      title(ctx, T, "Visibility regions: A " + Math.round(100 * A.vis / N) + " %, B " + Math.round(100 * B.vis / N) + " % of the array", R1.x, R1.y - 10);
+      // rates
+      const rb = rates(A, B), r0 = rates(A0, B0), top = Math.max(1, ...rb, ...r0) * 1.2;
+      axes(ctx, T, R2, 0, 2, 0, top, "user", "rate (bit/s/Hz)", { nx: 2, ny: 4, fx: v => v === 0.5 ? "" : v === 1 ? "" : "", fy: v => v.toFixed(0) });
+      [[0, rb[0], r0[0], T.acc, "A"], [1, rb[1], r0[1], T.amber, "B"]].forEach(([i, v, v0, col, t]) => {
+        const x0 = R2.x + i * R2.w / 2 + 20, bw = R2.w / 2 - 40;
+        ctx.fillStyle = col; ctx.fillRect(x0, mapY(R2, v, 0, top), bw / 2 - 2, R2.y + R2.h - mapY(R2, v, 0, top));
+        ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.strokeRect(x0 + bw / 2 + 2, mapY(R2, v0, 0, top), bw / 2 - 2, R2.y + R2.h - mapY(R2, v0, 0, top)); ctx.setLineDash([]);
+        label(ctx, T, t, x0 + bw / 2, R2.y + R2.h + 14, "center", col, "600 11px Inter, sans-serif");
+      });
+      title(ctx, T, "Rate with blocker (solid) and without (dashed)", R2.x, R2.y - 10);
+      let ov = 0; for (let n = 0; n < N; n++) if ((A.re[n] || A.im[n]) && (B.re[n] || B.im[n])) ov++;
+      const gA = 10 * Math.log10(A.vis / N || 1e-9);
+      readout.innerHTML = `Visibility regions: A sees <b>${A.vis}</b> antennas, B <b>${B.vis}</b>; <b>${ov}</b> antennas see both. Channel overlap |h_Aᴴh_B|²/(‖h_A‖²‖h_B‖²): <b>${fmt(corr(A, B))}</b> with the blocker, ${fmt(corr(A0, B0))} without. ` +
+        `User A's array gain changes by ${A.vis ? fmt(gA, "dB") : "−∞ dB"} (it scales with its visibility region, not with N). Sum rate: <b>${fmt(rb[0] + rb[1], "bit/s/Hz")}</b> with the blocker, ${fmt(r0[0] + r0[1], "bit/s/Hz")} without.`;
+    }
+    upd(); onTheme(upd);
+  }
 
   // ------------------------------------------------------------------ bootstrap
   const DEMOS = {
@@ -3811,7 +3885,7 @@
     "c-tdd": tddDemo, "c-muflow": muFlowDemo, "c-harden": hardenDemo, "c-fav": favDemo, "c-precode": precodeDemo, "c-combine": combineDemo, "c-hybrid": hybridDemo, "c-pilotc": pilotDemo, "c-scaling": scalingDemo,
     "c-nfmodels": nfModelsDemo, "c-reactive": reactiveDemo, "c-amp": ampDemo, "c-rayleigh": rayleighDemo, "c-ebrd": ebrdDemo, "c-bmap": boundaryMapDemo,
     "c-dof": dofDemo, "c-losmimo": losMimoDemo, "c-ldma": ldmaDemo, "c-polar": polarDemo, "c-omp": ompDemo, "c-bt": btDemo,
-    "c-sparse": sparseDemo, "c-thin": thinDemo, "c-geom": geomDemo, "c-sll": sllDemo, "c-jam": jamDemo, "c-wb": wbDemo
+    "c-sparse": sparseDemo, "c-thin": thinDemo, "c-geom": geomDemo, "c-sll": sllDemo, "c-jam": jamDemo, "c-wb": wbDemo, "c-vr": vrDemo
   };
   function init() {
     document.querySelectorAll(".nf-demo:not([data-ready])").forEach(root => {

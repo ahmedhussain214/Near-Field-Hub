@@ -75,4 +75,4 @@ the required chains need to be powered.
 
 ---
 
-:octicons-arrow-left-24: [Nulling a Near-Field Jammer (PINNS-Net)](jammer-nulling.md)
+:octicons-arrow-left-24: [Nulling a Near-Field Jammer (PINNS-Net)](jammer-nulling.md) &nbsp;·&nbsp; [Visibility Regions: When Users See Only Part of the Array](visibility-regions.md) :octicons-arrow-right-24:

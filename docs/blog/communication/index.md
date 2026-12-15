@@ -82,15 +82,6 @@ arrays. Each post has an interactive demo; the maths sits in collapsible boxes.
 | 10 | [Near-Field Sidelobes: Lateral, Axial and How to Suppress Both](near-field-sidelobes.md) | <span class="nf-status ready">published</span> |
 | 11 | [Nulling a Near-Field Jammer (PINNS-Net)](jammer-nulling.md) | <span class="nf-status ready">published</span> |
 | 12 | [Wideband Hybrid Arrays: Beam Split and How Many RF Chains](wideband.md) | <span class="nf-status ready">published</span> |
-
-**Coming next**
-
-- **Visibility regions** (spatial non-stationarity across very large arrays).
-
-**Outlines**
-
-| Post | Status |
-|---|---|
-| [Visibility Regions](visibility-regions.md) | <span class="nf-status">outline</span> |
+| 13 | [Visibility Regions: When Users See Only Part of the Array](visibility-regions.md) | <span class="nf-status ready">published</span> |
 
 [:octicons-arrow-left-24: All categories](../index.md)
