@@ -66,7 +66,7 @@ Things to try (4 × 4, ρ = 0.5):
 | No (only the receiver knows) | equal power on each antenna; receiver separates the streams (MMSE-SIC) | $\log_2\det(\mathbf I + \frac{P}{N_t}\mathbf H^H\mathbf H)$ |
 
 In one user's link the SVD is the whole story. With many users, each with a few antennas, the transmitter can no longer
-diagonalise everyone at once, and precoding becomes the subject of [massive MIMO](index.md) (Part 4).
+diagonalise everyone at once, and precoding becomes the subject of [massive MIMO](linear-precoders.md) (Part 4).
 
 ??? note "The maths: deriving water-filling"
     Maximise $\sum_i\log_2(1 + p_i\lambda_i)$ subject to $\sum_i p_i = P$, $p_i \ge 0$. The Lagrangian condition is

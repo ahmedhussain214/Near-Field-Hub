@@ -2005,12 +2005,611 @@
     onTheme(draw); draw();
   }
 
+  // ================================================================== Part 4 helpers: multi-user channels and linear precoders
+  // H is M x K (column k = channel of user k), stored row-major: H[m*K + k]. User k receives h_k^H x.
+  function chanIID(M, K, rn) {
+    const Hr = new Float64Array(M * K), Hi = new Float64Array(M * K);
+    for (let i = 0; i < M * K; i++) { Hr[i] = gauss(rn) / Math.SQRT2; Hi[i] = gauss(rn) / Math.SQRT2; }
+    return [Hr, Hi];
+  }
+  function steer(M, u) { const r = new Float64Array(M), i = new Float64Array(M); for (let m = 0; m < M; m++) { r[m] = Math.cos(Math.PI * m * u); i[m] = Math.sin(Math.PI * m * u); } return [r, i]; }
+  function chanLoS(M, K, angs, rn) {
+    const Hr = new Float64Array(M * K), Hi = new Float64Array(M * K);
+    for (let k = 0; k < K; k++) { const ph = 2 * Math.PI * rn(), u = Math.sin(angs[k]); for (let m = 0; m < M; m++) { const a = Math.PI * m * u + ph; Hr[m * K + k] = Math.cos(a); Hi[m * K + k] = Math.sin(a); } }
+    return [Hr, Hi];
+  }
+  function chanGeo(M, K, L, rn) {      // L paths per user, random angles, CN(0,1/L) gains; returns also the angles
+    const Hr = new Float64Array(M * K), Hi = new Float64Array(M * K), angs = [];
+    for (let k = 0; k < K; k++) {
+      const a = [];
+      for (let l = 0; l < L; l++) {
+        const th = (rn() - 0.5) * Math.PI * 0.9, u = Math.sin(th), gr = gauss(rn) / Math.sqrt(2 * L), gi = gauss(rn) / Math.sqrt(2 * L); a.push({ th, p: gr * gr + gi * gi });
+        for (let m = 0; m < M; m++) { const c = Math.cos(Math.PI * m * u), s = Math.sin(Math.PI * m * u); Hr[m * K + k] += gr * c - gi * s; Hi[m * K + k] += gr * s + gi * c; }
+      }
+      a.sort((x, y) => y.p - x.p); angs.push(a);
+    }
+    return [Hr, Hi, angs];
+  }
+  // A^H B for A (M x P), B (M x Q), both row-major
+  function cAhB(Ar, Ai, Br, Bi, M, P, Q) {
+    const Cr = new Float64Array(P * Q), Ci = new Float64Array(P * Q);
+    for (let p = 0; p < P; p++) for (let q = 0; q < Q; q++) {
+      let sr = 0, si = 0;
+      for (let m = 0; m < M; m++) { const ar = Ar[m * P + p], ai = -Ai[m * P + p], br = Br[m * Q + q], bi = Bi[m * Q + q]; sr += ar * br - ai * bi; si += ar * bi + ai * br; }
+      Cr[p * Q + q] = sr; Ci[p * Q + q] = si;
+    }
+    return [Cr, Ci];
+  }
+  // A (M x P) times B (P x Q)
+  function cAB(Ar, Ai, Br, Bi, M, P, Q) {
+    const Cr = new Float64Array(M * Q), Ci = new Float64Array(M * Q);
+    for (let m = 0; m < M; m++) for (let q = 0; q < Q; q++) {
+      let sr = 0, si = 0;
+      for (let p = 0; p < P; p++) { const ar = Ar[m * P + p], ai = Ai[m * P + p], br = Br[p * Q + q], bi = Bi[p * Q + q]; sr += ar * br - ai * bi; si += ar * bi + ai * br; }
+      Cr[m * Q + q] = sr; Ci[m * Q + q] = si;
+    }
+    return [Cr, Ci];
+  }
+  // linear precoder W (M x K), normalised to ||W||_F = 1. type: mrt | zf | rzf | none. P: total SNR (linear)
+  function precoder(Hr, Hi, M, K, type, P) {
+    let Wr, Wi;
+    if (type === "none") { Wr = new Float64Array(M * K); Wi = new Float64Array(M * K); for (let k = 0; k < Math.min(K, M); k++) Wr[k * K + k] = 1; }
+    else if (type === "mrt") { Wr = Float64Array.from(Hr); Wi = Float64Array.from(Hi); }
+    else {
+      const [Gr, Gi] = cAhB(Hr, Hi, Hr, Hi, M, K, K);
+      if (type === "rzf") for (let k = 0; k < K; k++) Gr[k * K + k] += K / P;
+      const [Ir, Ii] = cinv(Gr, Gi, K);
+      [Wr, Wi] = cAB(Hr, Hi, Ir, Ii, M, K, K);
+    }
+    let f = 0; for (let i = 0; i < M * K; i++) f += Wr[i] * Wr[i] + Wi[i] * Wi[i];
+    f = 1 / Math.sqrt(f || 1); for (let i = 0; i < M * K; i++) { Wr[i] *= f; Wi[i] *= f; }
+    return [Wr, Wi];
+  }
+  // downlink SINR of each user: P |h_k^H w_k|^2 / (P sum_{j!=k} |h_k^H w_j|^2 + 1)
+  function dlSinr(Hr, Hi, Wr, Wi, M, K, P) {
+    const [Cr, Ci] = cAhB(Hr, Hi, Wr, Wi, M, K, K), out = [];
+    for (let k = 0; k < K; k++) { let s = 0, i = 0; for (let j = 0; j < K; j++) { const v = Cr[k * K + j] ** 2 + Ci[k * K + j] ** 2; if (j === k) s = v; else i += v; } out.push(P * s / (P * i + 1)); }
+    return { sinr: out, C: [Cr, Ci] };
+  }
+  const UCOL = T => [T.E, T.H, T.acc, T.amber, T.violet, T.E, T.H, T.acc];
+
+  // ================================================================== C30. TDD, reciprocity and the coherence block
+  function tddDemo(root) {
+    const W = 760, H = 430, FC = 3.5e9;
+    const st = { v: 60, lds: Math.log10(300e-9), K: 10, dl: 0.5 };
+    const s0 = sl("User speed", 1, 300, 1, st.v, v => v + " km/h", v => { st.v = v; upd(); });
+    const s1 = sl("Delay spread στ", -8, -5.5, 0.01, st.lds, v => fmtT(Math.pow(10, v)), v => { st.lds = v; upd(); });
+    const s2 = sl("Users K (= pilot length)", 1, 64, 1, st.K, v => v, v => { st.K = v; upd(); });
+    const s3 = sl("Downlink share of data", 0, 1, 0.05, st.dl, v => (100 * v).toFixed(0) + " %", v => { st.dl = v; upd(); });
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, s3.row],
+      "Top: one coherence block, the τc = Bc·Tc channel uses (at 3.5 GHz) over which the channel stays constant, drawn to scale. Each user sends one orthogonal uplink pilot (amber); the base station estimates all M·K channel coefficients from them and, by reciprocity, uses the same estimates to precode the downlink. Bottom: the sum spectral efficiency of a 100-antenna base station at 0 dB SNR per antenna against the number of users, including the pilot overhead.");
+    const R0 = { x: 40, y: 50, w: 680, h: 60 }, R1 = { x: 70, y: 200, w: 420, h: 170 };
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const fD = st.v / 3.6 * FC / C0, Tc = 0.423 / fD, ds = Math.pow(10, st.lds), Bc = 1 / (5 * ds), tc = Math.max(1, Math.floor(Bc * Tc));
+      const K = Math.min(st.K, tc), dat = tc - K, nd = Math.round(dat * st.dl), nu = dat - nd;
+      const seg = [[K, T.amber, "pilots"], [nu, T.E, "uplink data"], [nd, T.acc, "downlink data"]];
+      let x = R0.x;
+      seg.forEach(([n, c, t]) => { const w = n / tc * R0.w; ctx.fillStyle = c; ctx.globalAlpha = 0.85; ctx.fillRect(x, R0.y, w, R0.h); ctx.globalAlpha = 1; if (w > 70) label(ctx, T, t + " (" + n + ")", x + w / 2, R0.y + R0.h / 2 + 4, "center", "#fff", "600 11px Inter, sans-serif"); x += w; });
+      ctx.strokeStyle = T.border; ctx.strokeRect(R0.x, R0.y, R0.w, R0.h);
+      title(ctx, T, "One coherence block: τc = Bc · Tc = " + fmt(Bc / 1e3, "kHz") + " × " + fmtT(Tc) + " ≈ " + tc + " channel uses", R0.x, R0.y - 14);
+      label(ctx, T, "pilot overhead " + (100 * K / tc).toFixed(K / tc < 0.01 ? 2 : 1) + " %", R0.x, R0.y + R0.h + 18, "left", T.amber);
+      label(ctx, T, "an FDD system would need ≥ M = 100 downlink pilots plus feedback per block" + (100 > tc ? ": more than the whole block!" : ""), R0.x + R0.w, R0.y + R0.h + 18, "right", T.muted);
+      // SE vs K
+      const Mn = 100, rho = 1, Kmax = Math.min(64, Math.max(4, Math.floor(tc * 0.95))), ks = [], se = [];
+      let best = 0, bk = 1;
+      for (let k = 1; k <= Kmax; k++) { const v = (1 - k / tc) * k * Math.log2(1 + rho * Math.max(Mn - k, 0) / k); ks.push(k); se.push(v); if (v > best) { best = v; bk = k; } }
+      const ym = Math.ceil(best * 1.15 / 10) * 10 || 10;
+      ctx.fillStyle = T.panel; ctx.fillRect(R1.x, R1.y, R1.w, R1.h);
+      axes(ctx, T, R1, 1, Kmax, 0, ym, "users K", "sum SE (bit/s/Hz)", { nx: 6, ny: 4, fy: v => v, ylOff: 36 });
+      plotLines(ctx, R1, ks, [{ y: se, c: T.E, w: 2.2 }], 1, Kmax, 0, ym);
+      const kk = Math.min(st.K, Kmax), cur = (1 - kk / tc) * kk * Math.log2(1 + rho * Math.max(Mn - kk, 0) / kk);
+      ctx.fillStyle = T.H; ctx.beginPath(); ctx.arc(mapX(R1, kk, 1, Kmax), mapY(R1, cur, 0, ym), 5, 0, 7); ctx.fill();
+      vline(ctx, R1, mapX(R1, bk, 1, Kmax), T.acc, [4, 3], 1.2); label(ctx, T, "best K = " + bk, mapX(R1, bk, 1, Kmax) + 4, R1.y + 14, "left", T.acc);
+      title(ctx, T, "Sum SE with M = 100, zero-forcing, pilot overhead included", R1.x, R1.y - 10);
+      let ly = R1.y + 10; const lx = R1.x + R1.w + 40;
+      [["f_D = " + fmtHz(fD) + ",  Tc ≈ " + fmtT(Tc), T.fg], ["στ = " + fmtT(ds) + ",  Bc ≈ " + fmtHz(Bc), T.fg], ["τc ≈ " + tc + " channel uses", T.fg], ["", T.fg], ["SE at K = " + kk + ": " + fmt(cur, "bit/s/Hz"), T.H], ["peak: " + fmt(best, "bit/s/Hz") + " at K = " + bk, T.acc]].forEach(([t, c]) => { label(ctx, T, t, lx, ly, "left", c, "11.5px Inter, sans-serif"); ly += 19; });
+      readout.innerHTML = `The channel stays put for about <b>${tc}</b> channel uses. ${K} orthogonal pilots cost <b>${(100 * K / tc).toFixed(1)} %</b> of the block, whatever the number of base-station antennas, because each user sends one pilot that all antennas hear at once. ` +
+        `More users share the array (rate grows) but eat more of the block in pilots; the trade-off peaks at <b>K = ${bk}</b> here. Faster users or longer echoes shrink the block and push the best K down.`;
+    }
+    onTheme(draw); draw();
+  }
+
+  // ================================================================== C31. multi-user MIMO signal flow: bits → symbols → precoder → antennas → users
+  function muFlowDemo(root) {
+    const W = 760, H = 560;
+    const st = { K: 3, M: 8, mod: "qpsk", pre: "zf", snr: 20, seed: 1, n: 0, run: true, hist: [] };
+    const s0 = sl("Users K", 2, 4, 1, st.K, v => v, v => { st.K = v; reset(); });
+    const s1 = sl("Base-station antennas M", 4, 16, 1, st.M, v => v, v => { st.M = v; reset(); });
+    const s2 = selectCtrl("Precoder", [["none", "none: one antenna per user"], ["mrt", "maximum-ratio (MRT)"], ["zf", "zero-forcing (ZF)"]], v => { st.pre = v; reset(); }); s2.sel.value = st.pre;
+    const s3 = selectCtrl("Modulation", [["qpsk", "QPSK"], ["qam16", "16-QAM"]], v => { st.mod = v; reset(); });
+    const s4 = sl("SNR (total transmit power / noise)", 0, 30, 1, st.snr, v => v + " dB", v => { st.snr = v; reset(); });
+    const b0 = button("Pause", () => { st.run = !st.run; b0.textContent = st.run ? "Pause" : "Play"; });
+    const b1 = button("Step", () => { step(); draw(); });
+    const b2 = button("New channel", () => { st.seed++; reset(); });
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, s3.row, s4.row, b0, b1, b2],
+      "One symbol time of a multi-user downlink, left to right. Each user's bits become one QAM symbol s_k. The precoder W (M × K) gives each antenna m a weighted sum x_m = Σ_k w_mk s_k: every antenna carries a piece of every user's symbol (the coloured arrows, tip to tail). The channel mixes all antennas again at each user, and with the right weights each user receives only its own symbol. Right: what each user has received over the last symbols, scaled by its effective gain.");
+    let G = null;
+    function reset() {
+      const rn = rng(st.seed * 7717 + st.M * 31 + st.K), [Hr, Hi] = chanIID(st.M, st.K, rn), P = Math.pow(10, st.snr / 10);
+      const [Wr, Wi] = precoder(Hr, Hi, st.M, st.K, st.pre, P), d = dlSinr(Hr, Hi, Wr, Wi, st.M, st.K, P);
+      G = { Hr, Hi, Wr, Wi, P, C: d.C, sinr: d.sinr, C0: constel(st.mod), rn: rng(st.seed * 3 + 1), err: new Array(st.K).fill(0), tot: 0 };
+      st.hist = []; step(); draw();
+    }
+    function step() {
+      const K = st.K, M = st.M, C = G.C0, rn = G.rn, s = [], xs = [];
+      for (let k = 0; k < K; k++) s.push(Math.floor(rn() * C.M));
+      const xr = new Float64Array(M), xi = new Float64Array(M);
+      for (let m = 0; m < M; m++) for (let k = 0; k < K; k++) { const w0 = G.Wr[m * K + k], w1 = G.Wi[m * K + k], p = C.pts[s[k]]; xr[m] += w0 * p[0] - w1 * p[1]; xi[m] += w0 * p[1] + w1 * p[0]; }
+      const sq = Math.sqrt(G.P), y = [];
+      for (let k = 0; k < K; k++) {
+        let yr = 0, yi = 0; for (let m = 0; m < M; m++) { const hr = G.Hr[m * K + k], hi = -G.Hi[m * K + k]; yr += hr * xr[m] - hi * xi[m]; yi += hr * xi[m] + hi * xr[m]; }
+        yr = sq * yr + gauss(rn) / Math.SQRT2; yi = sq * yi + gauss(rn) / Math.SQRT2;
+        const gr = sq * G.C[0][k * K + k], gi = sq * G.C[1][k * K + k], gd = gr * gr + gi * gi || 1e-12, zr = (yr * gr + yi * gi) / gd, zi = (yi * gr - yr * gi) / gd;
+        y.push([zr, zi]); if (nearest(C, zr, zi) !== s[k]) G.err[k]++;
+      }
+      G.tot++; G.s = s; G.x = [xr, xi]; G.y = y;
+      st.hist.push({ s, y }); if (st.hist.length > 60) st.hist.shift();
+      st.n++;
+    }
+    function draw() {
+      if (!G) return;
+      const T = theme(); frame(ctx, T, W, H);
+      const K = st.K, M = st.M, C = G.C0, cols = UCOL(T), bpsym = Math.log2(C.M), top = 44, hU = (H - top - 20) / K, hA = (H - top - 20) / M;
+      const col = [[20, "bits"], [92, "symbol s_k"], [196, "precoder W"], [318, "antenna signals x_m"], [600, "received by user k"]];
+      col.forEach(([x, t]) => label(ctx, T, t, x, 22, "left", T.fg, "600 11.5px Inter, sans-serif"));
+      // bits and symbols per user
+      for (let k = 0; k < K; k++) {
+        const yc = top + hU * (k + 0.5), b = C.lab[G.s[k]];
+        label(ctx, T, "user " + (k + 1), 20, yc - 18, "left", cols[k], "600 11px Inter, sans-serif");
+        label(ctx, T, b, 20, yc + 4, "left", cols[k], "600 15px ui-monospace, monospace");
+        const R = { x: 92, y: yc - 30, w: 60, h: 60 }, S = mk2(ctx, R, -1.6, 1.6, -1.6, 1.6);
+        ctx.strokeStyle = T.border; ctx.strokeRect(R.x, R.y, R.w, R.h);
+        C.pts.forEach(p => { ctx.fillStyle = T.line; ctx.beginPath(); ctx.arc(S.sx(p[0]), S.sy(p[1]), 1.6, 0, 7); ctx.fill(); });
+        const p = C.pts[G.s[k]]; ctx.fillStyle = cols[k]; ctx.beginPath(); ctx.arc(S.sx(p[0]), S.sy(p[1]), 4.5, 0, 7); ctx.fill();
+        arrow(ctx, 158, yc, 188, yc, T.line, 1.2);
+      }
+      // precoder matrix
+      let wm = 0; for (let i = 0; i < M * K; i++) wm = Math.max(wm, Math.hypot(G.Wr[i], G.Wi[i]));
+      const cw = Math.min(22, 100 / K), ch = (H - top - 20) / M * 0.9, mx = 196;
+      for (let m = 0; m < M; m++) for (let k = 0; k < K; k++) {
+        const v = Math.hypot(G.Wr[m * K + k], G.Wi[m * K + k]) / (wm || 1), c = parula(v), x0 = mx + k * cw, y0 = top + hA * m + (hA - ch) / 2;
+        ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; ctx.fillRect(x0, y0, cw - 1, ch);
+        if (v > 0.05) { const a = Math.atan2(G.Wi[m * K + k], G.Wr[m * K + k]), r = Math.min(cw, ch) * 0.38; ctx.strokeStyle = v > 0.6 ? "#222" : "#fff"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0 + cw / 2, y0 + ch / 2); ctx.lineTo(x0 + cw / 2 + r * Math.cos(a), y0 + ch / 2 - r * Math.sin(a)); ctx.stroke(); }
+      }
+      for (let k = 0; k < K; k++) label(ctx, T, "" + (k + 1), mx + k * cw + cw / 2, top - 4, "center", cols[k], "600 10px Inter, sans-serif");
+      label(ctx, T, "|w_mk|, arrow = phase", mx, H - 6, "left", T.muted, "10px Inter, sans-serif");
+      // antennas: phasor sums
+      const ax = 318, aw = 240;
+      let xm = 0; for (let m = 0; m < M; m++) { let s = 0; for (let k = 0; k < K; k++) { const p = C.pts[G.s[k]]; s += Math.hypot(G.Wr[m * K + k], G.Wi[m * K + k]) * Math.hypot(p[0], p[1]); } xm = Math.max(xm, s); }
+      const sc = Math.min(hA * 0.48, 105) / (xm || 1);
+      for (let m = 0; m < M; m++) {
+        const yc = top + hA * (m + 0.5), ox = ax + 135;
+        label(ctx, T, "ant " + (m + 1), ax, yc + 4, "left", T.muted, "10px Inter, sans-serif");
+        let cx = 0, cy = 0;
+        for (let k = 0; k < K; k++) {
+          const w0 = G.Wr[m * K + k], w1 = G.Wi[m * K + k], p = C.pts[G.s[k]], dx = (w0 * p[0] - w1 * p[1]) * sc, dy = (w0 * p[1] + w1 * p[0]) * sc;
+          if (Math.hypot(dx, dy) > 0.8) { ctx.strokeStyle = cols[k]; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(ox + cx, yc - cy); ctx.lineTo(ox + cx + dx, yc - cy - dy); ctx.stroke(); }
+          cx += dx; cy += dy;
+        }
+        ctx.fillStyle = T.fg; ctx.beginPath(); ctx.arc(ox + cx, yc - cy, 2.6, 0, 7); ctx.fill();
+        ctx.strokeStyle = T.line; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(ox - 4, yc); ctx.lineTo(ox + 4, yc); ctx.moveTo(ox, yc - 4); ctx.lineTo(ox, yc + 4); ctx.stroke();
+        // antenna glyph
+        const gx = ax + aw + 4; ctx.strokeStyle = T.fg; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(gx, yc + 6); ctx.lineTo(gx, yc - 4); ctx.moveTo(gx - 5, yc - 9); ctx.lineTo(gx, yc - 4); ctx.lineTo(gx + 5, yc - 9); ctx.stroke();
+      }
+      // channel lines
+      ctx.globalAlpha = 0.18; ctx.strokeStyle = T.line; ctx.lineWidth = 1;
+      for (let m = 0; m < M; m++) for (let k = 0; k < K; k++) { ctx.beginPath(); ctx.moveTo(ax + aw + 10, top + hA * (m + 0.5)); ctx.lineTo(592, top + hU * (k + 0.5)); ctx.stroke(); }
+      ctx.globalAlpha = 1; label(ctx, T, "channel H", 574, H - 6, "center", T.muted, "10px Inter, sans-serif");
+      // users: received constellations
+      for (let k = 0; k < K; k++) {
+        const yc = top + hU * (k + 0.5), sz = Math.min(hU - 30, 86), R = { x: 588, y: yc - sz / 2, w: sz, h: sz }, S = mk2(ctx, R, -1.7, 1.7, -1.7, 1.7);
+        ctx.fillStyle = T.panel; ctx.fillRect(R.x, R.y, R.w, R.h); ctx.strokeStyle = T.border; ctx.strokeRect(R.x, R.y, R.w, R.h);
+        C.pts.forEach(p => { ctx.fillStyle = T.line; ctx.beginPath(); ctx.arc(S.sx(p[0]), S.sy(p[1]), 1.6, 0, 7); ctx.fill(); });
+        st.hist.forEach((h, i) => { const z = h.y[k]; ctx.globalAlpha = 0.15 + 0.6 * i / st.hist.length; ctx.fillStyle = cols[k]; ctx.beginPath(); ctx.arc(S.sx(Math.max(-1.7, Math.min(1.7, z[0]))), S.sy(Math.max(-1.7, Math.min(1.7, z[1]))), 2, 0, 7); ctx.fill(); });
+        ctx.globalAlpha = 1;
+        const z = G.y[k]; ctx.strokeStyle = T.fg; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(S.sx(Math.max(-1.7, Math.min(1.7, z[0]))), S.sy(Math.max(-1.7, Math.min(1.7, z[1]))), 5, 0, 7); ctx.stroke();
+        label(ctx, T, "SINR " + fmt(10 * Math.log10(G.sinr[k] + 1e-12), "dB"), R.x + R.w + 6, yc - 4, "left", cols[k], "600 10.5px Inter, sans-serif");
+        label(ctx, T, "errors " + G.err[k] + "/" + G.tot, R.x + R.w + 6, yc + 11, "left", T.muted, "10px Inter, sans-serif");
+      }
+      const mean = G.sinr.reduce((a, b) => a + b, 0) / K;
+      readout.innerHTML = `${K} users, ${M} antennas, ${st.pre === "none" ? "no precoding" : st.pre === "mrt" ? "maximum-ratio precoding" : "zero-forcing precoding"}. Each antenna sends x_m = Σ_k w_mk·s_k, a mixture of all ${K} users' symbols. ` +
+        (st.pre === "none" ? `Without precoding each antenna carries one user, but every user hears every antenna: the others' symbols land on top as interference (SINR ≈ ${fmt(10 * Math.log10(mean), "dB")}).` :
+          st.pre === "mrt" ? `MRT points each user's symbol at that user's channel; the array gain grows with M but leftover interference remains (average SINR ${fmt(10 * Math.log10(mean), "dB")}).` :
+          `ZF picks weights so that the mixtures cancel at every other user: each user sees only its own symbol plus noise (average SINR ${fmt(10 * Math.log10(mean), "dB")}).`) +
+        ` Bits per user per symbol: ${bpsym}; the whole array carries ${K * bpsym} bits in one channel use.`;
+    }
+    let acc = 0;
+    runLoop(root, dt => { if (!st.run || !G) return; acc += dt; if (acc > 0.9) { acc = 0; step(); draw(); } });
+    onTheme(draw); reset();
+  }
+
+  // ================================================================== C32. channel hardening
+  function lnGammaCdf(M, x) {          // P(X < x) for X ~ Gamma(M, 1/M) (mean 1): 1 - e^{-Mx} sum_{n<M} (Mx)^n/n!
+    const a = M * x; if (a <= 0) return 0; let lt = -a, s = 0;
+    for (let n = 0; n < M; n++) { if (n > 0) lt += Math.log(a) - Math.log(n); s += Math.exp(lt); }
+    return Math.max(0, 1 - s);
+  }
+  function hardenDemo(root) {
+    const W = 760, H = 450, NB = 120;
+    const st = { lm: 6, seed: 1, t: 0, run: true };
+    const s0 = sl("Base-station antennas M", 0, 8, 1, st.lm, v => Math.pow(2, v), v => { st.lm = v; regen(); });
+    const b0 = button("New draws", () => { st.seed++; regen(); });
+    const b1 = button("Pause", () => { st.run = !st.run; b1.textContent = st.run ? "Pause" : "Play"; });
+    const { ctx, readout } = setup(root, W, H, [s0.row, b0, b1],
+      "Top: the effective channel gain ‖h‖²/M after maximum-ratio combining, one bar per coherence block, for a single antenna (grey) and for M antennas (blue), with independent Rayleigh fading on every antenna. Bottom left: its distribution over 20 000 blocks. Bottom right: the standard deviation of the gain against M; it falls as 1/√M.");
+    const R0 = { x: 56, y: 30, w: 676, h: 160 }, R1 = { x: 56, y: 262, w: 330, h: 140 }, R2 = { x: 470, y: 262, w: 262, h: 140 };
+    let P = null;
+    function draw1(M, rn) { let s = 0; for (let m = 0; m < M; m++) { const a = gauss(rn), b = gauss(rn); s += (a * a + b * b) / 2; } return s / M; }
+    function regen() {
+      const M = Math.pow(2, st.lm), rn = rng(st.seed * 97 + M), seq1 = [], seqM = [], NH = 60, hist = new Float64Array(NH); let n = 0, lo = 0;
+      for (let i = 0; i < 400; i++) { seq1.push(draw1(1, rn)); seqM.push(draw1(M, rn)); }
+      const r2 = rng(st.seed * 13 + 5), N = M > 64 ? 6000 : 20000;
+      for (let i = 0; i < N; i++) { const g = draw1(M, r2), b = Math.floor(g / 3 * NH); if (b < NH) hist[b]++; n++; if (g < 0.5) lo++; }
+      for (let b = 0; b < NH; b++) hist[b] /= n * (3 / NH);
+      P = { M, seq1, seqM, hist, NH, lo: lo / n };
+      draw();
+    }
+    function draw() {
+      if (!P) return;
+      const T = theme(); frame(ctx, T, W, H);
+      const off = Math.floor(st.t) % 280, bw = R0.w / NB;
+      ctx.fillStyle = T.panel; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
+      axes(ctx, T, R0, 0, NB, 0, 4, "coherence block", "‖h‖² / M", { nx: 6, ny: 4, fy: v => v, ylOff: 34 });
+      for (let i = 0; i < NB; i++) {
+        const g1 = P.seq1[off + i], gM = P.seqM[off + i], x = R0.x + i * bw;
+        ctx.fillStyle = T.dark ? "rgba(230,237,243,.22)" : "rgba(31,41,51,.18)"; const y1 = mapY(R0, Math.min(4, g1), 0, 4); ctx.fillRect(x + 0.5, y1, bw - 1, R0.y + R0.h - y1);
+        ctx.fillStyle = T.E; const yM = mapY(R0, Math.min(4, gM), 0, 4); ctx.fillRect(x + bw * 0.25, yM, bw * 0.5, R0.y + R0.h - yM);
+      }
+      hline(ctx, R0, mapY(R0, 1, 0, 4), T.H, [4, 3], 1.2); label(ctx, T, "mean = 1", R0.x + R0.w - 4, mapY(R0, 1, 0, 4) - 4, "right", T.H);
+      legend(ctx, T, R0.x + 10, R0.y + 14, [[T.line, "M = 1"]]); legend(ctx, T, R0.x + 80, R0.y + 14, [[T.E, "M = " + P.M]]);
+      title(ctx, T, "Effective gain, block after block", R0.x, R0.y - 10);
+      // histogram vs Gamma
+      let ym = 0; for (let b = 0; b < P.NH; b++) ym = Math.max(ym, P.hist[b]);
+      const xs = [], pd = []; for (let i = 1; i <= 300; i++) { const x = 3 * i / 300, M = P.M; const l = M * Math.log(M) + (M - 1) * Math.log(x) - M * x - lgamma(M); xs.push(x); pd.push(Math.exp(l)); ym = Math.max(ym, Math.exp(l)); }
+      ym = Math.min(ym * 1.1, 12);
+      ctx.fillStyle = T.panel; ctx.fillRect(R1.x, R1.y, R1.w, R1.h);
+      axes(ctx, T, R1, 0, 3, 0, ym, "‖h‖² / M", "density", { ny: 3, fy: v => +v.toFixed(1), ylOff: 30 });
+      ctx.fillStyle = T.dark ? "rgba(124,180,255,.45)" : "rgba(29,78,216,.32)";
+      for (let b = 0; b < P.NH; b++) { const x0 = mapX(R1, b * 3 / P.NH, 0, 3), x1 = mapX(R1, (b + 1) * 3 / P.NH, 0, 3), y = mapY(R1, Math.min(ym, P.hist[b]), 0, ym); ctx.fillRect(x0 + 0.5, y, x1 - x0 - 1, R1.y + R1.h - y); }
+      plotLines(ctx, R1, xs, [{ y: pd.map(v => Math.min(v, ym)), c: T.H, w: 2 }], 0, 3, 0, ym);
+      title(ctx, T, "Distribution (red: Gamma(M, 1/M))", R1.x, R1.y - 10);
+      // std vs M
+      ctx.fillStyle = T.panel; ctx.fillRect(R2.x, R2.y, R2.w, R2.h);
+      axes(ctx, T, R2, 0, 8, -1.3, 0.1, "M (log₂)", "std of gain", { nx: 8, ny: 2, fx: v => Math.pow(2, v), fy: v => logFmt(v), ylOff: 34 });
+      const lx = [], ly = []; for (let v = 0; v <= 8; v += 0.1) { lx.push(v); ly.push(-0.5 * v * Math.LN2 / Math.LN10); }
+      plotLines(ctx, R2, lx, [{ y: ly, c: T.E, w: 2 }], 0, 8, -1.3, 0.1);
+      ctx.fillStyle = T.H; ctx.beginPath(); ctx.arc(mapX(R2, st.lm, 0, 8), mapY(R2, -0.5 * st.lm * Math.LN2 / Math.LN10, -1.3, 0.1), 5, 0, 7); ctx.fill();
+      title(ctx, T, "Hardening: std = 1/√M", R2.x, R2.y - 10);
+      const th = lnGammaCdf(P.M, 0.5);
+      readout.innerHTML = `With M = ${P.M}, the gain fluctuates with standard deviation <b>${fmt(1 / Math.sqrt(P.M))}</b> around its mean (1 antenna: 1). It falls below half its mean (−3 dB) in <b>${P.lo === 0 ? "none" : (100 * P.lo).toFixed(P.lo < 0.01 ? 3 : 1) + " %"}</b> of the simulated blocks (theory ${(100 * th).toPrecision(2)} %), against 39 % for one antenna. ` +
+        (P.M >= 32 ? `The channel has <b>hardened</b>: the user can decode with the average gain, without estimating its own downlink channel.` : `Add antennas to watch the bars settle on the mean line.`);
+    }
+    function lgamma(n) { let s = 0; for (let i = 2; i < n; i++) s += Math.log(i); return s; }
+    runLoop(root, dt => { if (st.run && P) { st.t += dt * 6; draw(); } });
+    onTheme(draw); regen();
+  }
+
+  // ================================================================== C33. favorable propagation
+  function favDemo(root) {
+    const W = 760, H = 430;
+    const st = { lm: 6, sep: 10, a1: 0 };
+    const s0 = sl("Base-station antennas M", 1, 9, 1, st.lm, v => Math.pow(2, v), v => { st.lm = v; upd(); });
+    const s1 = sl("Angle between the two users", 0, 40, 0.25, st.sep, v => v + "°", v => { st.sep = v; upd(); });
+    const s2 = sl("Direction of user 1", -60, 60, 1, st.a1, v => v + "°", v => { st.a1 = v; upd(); });
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row],
+      "Two users, one half-wavelength array. Left: how similar their channel vectors are, |h₁ᴴh₂|² / (‖h₁‖²‖h₂‖²), against the number of antennas: 1 means identical directions, 0 means orthogonal (favorable propagation). Blue: rich scattering (i.i.d. Rayleigh, average). Red: line of sight at the chosen angles. Right: the beam that maximum-ratio precoding points at user 1, with user 2 marked.");
+    const R0 = { x: 60, y: 30, w: 320, h: 320 }, R1 = { x: 450, y: 30, w: 282, h: 320 };
+    const corr = (M, du) => { const x = Math.PI * du / 2; const d = M * Math.sin(x); return Math.abs(d) < 1e-12 ? 1 : Math.pow(Math.sin(M * x) / d, 2); };
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const M = Math.pow(2, st.lm), t1 = st.a1 * Math.PI / 180, t2 = (st.a1 + st.sep) * Math.PI / 180, du = Math.sin(t2) - Math.sin(t1);
+      ctx.fillStyle = T.panel; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
+      axes(ctx, T, R0, 0, 9, -3, 0, "antennas M (log₂)", "normalised correlation", { nx: 9, ny: 3, fx: v => Math.pow(2, v), fy: logFmt, ylOff: 38 });
+      const xs = [], iid = [], los = []; for (let v = 0; v <= 9.001; v += 0.02) { const m = Math.max(1, Math.round(Math.pow(2, v))); xs.push(v); iid.push(Math.log10(1 / m)); los.push(Math.log10(Math.max(1e-3, corr(m, du)))); }
+      plotLines(ctx, R0, xs, [{ y: iid, c: T.E, w: 2 }, { y: los, c: T.H, w: 1.8 }], 0, 9, -3, 0);
+      const cv = corr(M, du);
+      ctx.fillStyle = T.H; ctx.beginPath(); ctx.arc(mapX(R0, st.lm, 0, 9), mapY(R0, Math.log10(Math.max(1e-3, cv)), -3, 0), 5, 0, 7); ctx.fill();
+      legend(ctx, T, R0.x + R0.w - 150, R0.y + 16, [[T.E, "rich scattering: 1/M", "line"], [T.H, "line of sight", "line"]]);
+      title(ctx, T, "Are the two channels orthogonal?", R0.x, R0.y - 10);
+      // beam pattern (polar half-plane)
+      const cx = R1.x + R1.w / 2, cy = R1.y + R1.h - 30, rad = R1.w / 2 - 10;
+      ctx.fillStyle = T.panel; ctx.fillRect(R1.x, R1.y, R1.w, R1.h);
+      [0.25, 0.5, 0.75, 1].forEach(r => { ctx.strokeStyle = T.line; ctx.globalAlpha = 0.4; ctx.beginPath(); ctx.arc(cx, cy, rad * r, Math.PI, 2 * Math.PI); ctx.stroke(); ctx.globalAlpha = 1; });
+      ctx.beginPath();
+      for (let i = 0; i <= 720; i++) { const th = -Math.PI / 2 + Math.PI * i / 720, g = corr(M, Math.sin(th) - Math.sin(t1)), r = rad * Math.max(0, 1 + 10 * Math.log10(g + 1e-6) / 30), x = cx + r * Math.sin(th), y = cy - r * Math.cos(th); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.closePath(); ctx.fillStyle = T.dark ? "rgba(124,180,255,.3)" : "rgba(29,78,216,.2)"; ctx.fill(); ctx.strokeStyle = T.E; ctx.lineWidth = 1.6; ctx.stroke();
+      [[t1, T.E, "user 1"], [t2, T.H, "user 2"]].forEach(([th, c, t]) => { const x = cx + (rad + 4) * Math.sin(th), y = cy - (rad + 4) * Math.cos(th); ctx.strokeStyle = c; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); label(ctx, T, t, x, y - 9, "center", c, "600 10.5px Inter, sans-serif"); });
+      ctx.fillStyle = T.fg; ctx.fillRect(cx - 30, cy, 60, 4);
+      title(ctx, T, "Beam towards user 1 (30 dB scale)", R1.x, R1.y - 10);
+      const bw = 4 / M * 180 / Math.PI / Math.max(0.2, Math.cos(t1));
+      readout.innerHTML = `With M = ${M}, user 2 receives <b>${fmt(10 * Math.log10(cv + 1e-9), "dB")}</b> of the power aimed at user 1 (line of sight); in rich scattering the average is ${fmt(-10 * Math.log10(M), "dB")}. ` +
+        `The main beam is about ${fmt(bw, "°")} wide (null to null ≈ 4/M in sin θ). ` +
+        (st.sep < bw / 2 ? `The users are inside one beam: their channels are nearly parallel and no linear precoder can separate them cheaply.` : `The users are separated by more than the beamwidth, so their channels are nearly orthogonal: <b>favorable propagation</b>, and simple maximum-ratio precoding already avoids most interference.`);
+    }
+    onTheme(draw); draw();
+  }
+
+  // ================================================================== C34. linear precoders: MRT, ZF, RZF
+  function precodeDemo(root) {
+    const W = 760, H = 440, SN = [-10, -5, 0, 5, 10, 15, 20, 25, 30];
+    const st = { lm: 5, K: 8, snr: 10, ch: "iid", sel: "zf", seed: 1 };
+    const s0 = sl("Base-station antennas M", 2, 7, 1, st.lm, v => Math.pow(2, v), v => { st.lm = v; upd(); });
+    const s1 = sl("Users K", 1, 16, 1, st.K, v => v, v => { st.K = v; upd(); });
+    const s2 = sl("SNR (total power / noise)", -10, 30, 1, st.snr, v => v + " dB", v => { st.snr = v; upd(); });
+    const s3 = selectCtrl("Channel", [["iid", "rich scattering (i.i.d.)"], ["los", "line of sight, random directions"]], v => { st.ch = v; upd(); });
+    const s4 = selectCtrl("Show interference map for", [["mrt", "MRT"], ["zf", "ZF"], ["rzf", "RZF"]], v => { st.sel = v; upd(); }); s4.sel.value = st.sel;
+    const b0 = button("New users", () => { st.seed++; upd(); });
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, s3.row, s4.row, b0],
+      "Left: downlink sum spectral efficiency against SNR for maximum-ratio (MRT), zero-forcing (ZF) and regularised zero-forcing (RZF) precoding, averaged over 20 drops of the users. Right: for one drop, the power that the beam meant for user j (column) delivers to user k (row). The diagonal is wanted signal, everything else is interference.");
+    const R0 = { x: 60, y: 30, w: 360, h: 330 }, R1 = { x: 500, y: 40, w: 230, h: 230 };
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const M = Math.pow(2, st.lm), K = st.K, ND = M >= 64 ? 10 : 20, rn = rng(st.seed * 101 + M * 7 + K), zfOK = K <= M;
+      const res = { mrt: SN.map(() => 0), zf: SN.map(() => 0), rzf: SN.map(() => 0) }, cur = { mrt: 0, zf: 0, rzf: 0 }; let first = null;
+      for (let d = 0; d < ND; d++) {
+        const angs = []; for (let k = 0; k < K; k++) angs.push((rn() - 0.5) * Math.PI * 0.85);
+        const [Hr, Hi] = st.ch === "iid" ? chanIID(M, K, rn) : chanLoS(M, K, angs, rn);
+        const Pc = Math.pow(10, st.snr / 10);
+        ["mrt", "zf", "rzf"].forEach(t => {
+          if (t === "zf" && !zfOK) return;
+          const sum = P => { const [Wr, Wi] = precoder(Hr, Hi, M, K, t, P), r = dlSinr(Hr, Hi, Wr, Wi, M, K, P); if (d === 0 && t === st.sel && P === Pc) first = r.C; return r.sinr.reduce((a, s) => a + Math.log2(1 + s), 0); };
+          if (t === "rzf") SN.forEach((s, i) => { res.rzf[i] += sum(Math.pow(10, s / 10)) / ND; });
+          else { const [Wr, Wi] = precoder(Hr, Hi, M, K, t, 1), r0 = dlSinr(Hr, Hi, Wr, Wi, M, K, 1); SN.forEach((s, i) => { const P = Math.pow(10, s / 10); res[t][i] += r0.sinr.reduce((a, q, k) => { const C = r0.C; let sg = 0, it = 0; for (let j = 0; j < K; j++) { const v = C[0][k * K + j] ** 2 + C[1][k * K + j] ** 2; j === k ? sg = v : it += v; } return a + Math.log2(1 + P * sg / (P * it + 1)); }, 0) / ND; }); }
+          cur[t] += sum(Pc) / ND;
+        });
+      }
+      const ym = Math.max(5, Math.ceil(Math.max(...res.rzf, ...res.zf, ...res.mrt, cur.rzf) / 10) * 10);
+      ctx.fillStyle = T.panel; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
+      axes(ctx, T, R0, -10, 30, 0, ym, "SNR (dB)", "sum SE (bit/s/Hz)", { ny: 5, fy: v => v, ylOff: 36 });
+      const series = [{ y: res.mrt, c: T.amber, w: 2 }, { y: res.rzf, c: T.E, w: 2.4 }]; if (zfOK) series.push({ y: res.zf, c: T.H, w: 2, dash: [6, 3] });
+      plotLines(ctx, R0, SN, series, -10, 30, 0, ym);
+      vline(ctx, R0, mapX(R0, st.snr, -10, 30), T.acc, [3, 3], 1.2);
+      legend(ctx, T, R0.x + 10, R0.y + 16, [[T.amber, "MRT", "line"], [T.H, "ZF" + (zfOK ? "" : " (needs K ≤ M)"), "line"], [T.E, "RZF", "line"]]);
+      title(ctx, T, "Sum SE, M = " + M + ", K = " + K, R0.x, R0.y - 10);
+      // interference map
+      if (first) {
+        let dm = 0; for (let k = 0; k < K; k++) dm = Math.max(dm, first[0][k * K + k] ** 2 + first[1][k * K + k] ** 2);
+        const cw = R1.w / K;
+        for (let k = 0; k < K; k++) for (let j = 0; j < K; j++) {
+          const v = (first[0][k * K + j] ** 2 + first[1][k * K + j] ** 2) / (dm || 1), db = 10 * Math.log10(v + 1e-12), c = parula(Math.max(0, 1 + db / 30));
+          ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; ctx.fillRect(R1.x + j * cw, R1.y + k * cw, cw + 0.5, cw + 0.5);
+        }
+        ctx.strokeStyle = T.border; ctx.strokeRect(R1.x, R1.y, R1.w, R1.h);
+        label(ctx, T, "beam for user j →", R1.x + R1.w / 2, R1.y + R1.h + 16, "center", T.muted);
+        ctx.save(); ctx.translate(R1.x - 10, R1.y + R1.h / 2); ctx.rotate(-Math.PI / 2); label(ctx, T, "received by user k →", 0, 0, "center", T.muted); ctx.restore();
+      } else label(ctx, T, "ZF needs K ≤ M", R1.x + R1.w / 2, R1.y + R1.h / 2, "center", T.muted);
+      title(ctx, T, "|h_kᴴ w_j|², " + st.sel.toUpperCase() + " (dB, 30 dB range)", R1.x, R1.y - 12);
+      readout.innerHTML = `At ${st.snr} dB with ${M} antennas and ${K} users: MRT <b>${fmt(cur.mrt, "bit/s/Hz")}</b>, ZF <b>${zfOK ? fmt(cur.zf, "bit/s/Hz") : "–"}</b>, RZF <b>${fmt(cur.rzf, "bit/s/Hz")}</b>. ` +
+        `MRT maximises each user's own signal and ignores the others: fine at low SNR, interference-limited at high SNR (its curve flattens). ZF removes the interference completely at the cost of some signal power: best at high SNR. RZF balances the two and is never worse than either. ` +
+        (M >= 8 * K ? `Even with M ≥ 8K, MRT's SINR saturates at about M/(K−1) = ${fmt(10 * Math.log10(M / Math.max(1, K - 1)), "dB")}; it is competitive only at low SNR.` : M < 2 * K ? `With M close to K, ZF has to spend a lot of power on nulling, and at low SNR it falls behind MRT.` : ``);
+    }
+    onTheme(draw); draw();
+  }
+
+  // ================================================================== C35. uplink combining: MR, ZF, MMSE with imperfect CSI
+  function combineDemo(root) {
+    const W = 760, H = 420, LM = [1, 2, 3, 4, 5, 6, 7, 8];
+    const st = { K: 8, snr: 0, csi: "est", lm: 6, seed: 1 };
+    const s0 = sl("Users K", 1, 16, 1, st.K, v => v, v => { st.K = v; upd(); });
+    const s1 = sl("SNR per user and antenna", -10, 20, 1, st.snr, v => v + " dB", v => { st.snr = v; upd(); });
+    const s2 = selectCtrl("Channel knowledge", [["est", "estimated from K uplink pilots"], ["perfect", "perfect"]], v => { st.csi = v; upd(); });
+    const s3 = sl("Mark M =", 1, 8, 1, st.lm, v => Math.pow(2, v), v => { st.lm = v; upd(); });
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, s3.row],
+      "Uplink: K users transmit at once, and the base station separates them with a combining vector per user. Spectral efficiency per user against the number of antennas for maximum-ratio (MR), zero-forcing (ZF) and MMSE combining, averaged over 15 channel draws. With estimated channels, the combiners are built from noisy estimates and the leftover error acts as extra interference.");
+    const R0 = { x: 60, y: 30, w: 450, h: 330 };
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const K = st.K, p = Math.pow(10, st.snr / 10), g = st.csi === "perfect" ? 1 : K * p / (1 + K * p), rn = rng(st.seed * 19 + K * 3);
+      const res = { mr: [], zf: [], mmse: [] };
+      LM.forEach(lm => {
+        const M = Math.pow(2, lm), ND = M >= 128 ? 6 : 15, acc = { mr: 0, zf: 0, mmse: 0 };
+        for (let d = 0; d < ND; d++) {
+          const Er = new Float64Array(M * K), Ei = new Float64Array(M * K), Hr = new Float64Array(M * K), Hi = new Float64Array(M * K);
+          for (let i = 0; i < M * K; i++) { const a = Math.sqrt(g / 2), b = Math.sqrt((1 - g) / 2); Er[i] = a * gauss(rn); Ei[i] = a * gauss(rn); Hr[i] = Er[i] + b * gauss(rn); Hi[i] = Ei[i] + b * gauss(rn); }
+          const [Gr, Gi] = cAhB(Er, Ei, Er, Ei, M, K, K);
+          const comb = { mr: [Er, Ei] };
+          if (K <= M) { const [Ir, Ii] = cinv(Gr, Gi, K); comb.zf = cAB(Er, Ei, Ir, Ii, M, K, K); }
+          const c = (1 + p * K * (1 - g)) / p, Gr2 = Float64Array.from(Gr); for (let k = 0; k < K; k++) Gr2[k * K + k] += c;
+          { const [Ir, Ii] = cinv(Gr2, Gi, K); comb.mmse = cAB(Er, Ei, Ir, Ii, M, K, K); }
+          for (const t of ["mr", "zf", "mmse"]) {
+            if (!comb[t]) continue;
+            const [Vr, Vi] = comb[t], [Cr, Ci] = cAhB(Vr, Vi, Hr, Hi, M, K, K), [Nr] = cAhB(Vr, Vi, Vr, Vi, M, K, K);
+            let s = 0; for (let k = 0; k < K; k++) { let sg = 0, it = 0; for (let j = 0; j < K; j++) { const v = Cr[k * K + j] ** 2 + Ci[k * K + j] ** 2; j === k ? sg = v : it += v; } s += Math.log2(1 + p * sg / (p * it + Nr[k * K + k])); }
+            acc[t] += s / K / ND;
+          }
+        }
+        res.mr.push(acc.mr); res.zf.push(K <= M ? acc.zf : NaN); res.mmse.push(acc.mmse);
+      });
+      const ym = Math.max(2, Math.ceil(Math.max(...res.mmse) + 0.5));
+      ctx.fillStyle = T.panel; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
+      axes(ctx, T, R0, 1, 8, 0, ym, "base-station antennas M (log₂)", "SE per user (bit/s/Hz)", { nx: 7, ny: 4, fx: v => Math.pow(2, v), fy: v => v, ylOff: 34 });
+      plotLines(ctx, R0, LM, [{ y: res.mr, c: T.amber, w: 2 }, { y: res.zf, c: T.H, w: 2, dash: [6, 3] }, { y: res.mmse, c: T.E, w: 2.4 }], 1, 8, 0, ym);
+      [res.mr, res.zf, res.mmse].forEach((r, i) => { const v = r[st.lm - 1]; if (isFinite(v)) { ctx.fillStyle = [T.amber, T.H, T.E][i]; ctx.beginPath(); ctx.arc(mapX(R0, st.lm, 1, 8), mapY(R0, v, 0, ym), 4.5, 0, 7); ctx.fill(); } });
+      legend(ctx, T, R0.x + 10, R0.y + 16, [[T.amber, "MR", "line"], [T.H, "ZF", "line"], [T.E, "MMSE", "line"]]);
+      title(ctx, T, "Uplink SE per user, K = " + K + ", " + (st.csi === "perfect" ? "perfect CSI" : "estimated CSI"), R0.x, R0.y - 10);
+      const i = st.lm - 1, M = Math.pow(2, st.lm);
+      let ly = R0.y + 20; const lx = R0.x + R0.w + 40;
+      [["At M = " + M + ":", T.fg], ["MR    " + fmt(res.mr[i], "bit/s/Hz"), T.amber], ["ZF    " + (isFinite(res.zf[i]) ? fmt(res.zf[i], "bit/s/Hz") : "– (K > M)"), T.H], ["MMSE  " + fmt(res.mmse[i], "bit/s/Hz"), T.E], ["", T.fg], ["sum: " + fmt(K * res.mmse[i], "bit/s/Hz"), T.fg], ["estimate quality γ = " + g.toFixed(3), T.muted]].forEach(([t, c]) => { label(ctx, T, t, lx, ly, "left", c, "11.5px ui-monospace, monospace"); ly += 19; });
+      readout.innerHTML = `MMSE combining is the best linear receiver: it balances array gain against interference and noise, and it is never below MR or ZF. ZF needs M ≥ K and loses at low SNR, where it spends its degrees of freedom on nulling interference that is buried in noise anyway. ` +
+        `Each doubling of M adds roughly one bit per user once M ≫ K: the array gain of +3 dB. ` + (st.csi === "est" ? `With ${K} pilots at ${st.snr} dB, the estimates capture γ = ${g.toFixed(2)} of the channel power; the rest is lost to estimation error.` : ``);
+    }
+    onTheme(draw); draw();
+  }
+
+  // ================================================================== C36. types of precoders: digital, hybrid, analog
+  function hybridDemo(root) {
+    const W = 760, H = 460, SN = [-10, -5, 0, 5, 10, 15, 20, 25, 30];
+    const st = { lm: 6, K: 4, extra: 0, L: 3, arch: "hybrid", seed: 1 };
+    const s0 = sl("Antennas M", 4, 7, 1, st.lm, v => Math.pow(2, v), v => { st.lm = v; upd(); });
+    const s1 = sl("Users K", 1, 8, 1, st.K, v => v, v => { st.K = v; upd(); });
+    const s2 = sl("Extra RF chains (N_RF = K + …)", 0, 8, 1, st.extra, v => v, v => { st.extra = v; upd(); });
+    const s3 = sl("Paths per user", 1, 8, 1, st.L, v => v, v => { st.L = v; upd(); });
+    const s4 = selectCtrl("Diagram", [["digital", "fully digital"], ["hybrid", "hybrid"], ["analog", "analog only"]], v => { st.arch = v; upd(); }); s4.sel.value = st.arch;
+    const b0 = button("New users", () => { st.seed++; upd(); });
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row, s3.row, s4.row, b0],
+      "Left: sum SE against SNR for three architectures on a few-path (millimetre-wave-like) channel, averaged over 20 drops. Fully digital: one RF chain per antenna, zero-forcing. Hybrid: N_RF chains; phase shifters point one beam at each user's strongest path, then a small digital zero-forcing precoder cleans up what is left. Analog only: one phase-shifter beam per user, no digital processing. Right: the hardware of the selected architecture.");
+    const R0 = { x: 60, y: 30, w: 330, h: 330 }, R1 = { x: 430, y: 30, w: 300, h: 330 };
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const M = Math.pow(2, st.lm), K = st.K, NR = Math.min(M, K + st.extra), ND = 20, rn = rng(st.seed * 53 + M + K * 7);
+      const res = { dig: SN.map(() => 0), hyb: SN.map(() => 0), ana: SN.map(() => 0) };
+      for (let d = 0; d < ND; d++) {
+        const [Hr, Hi, angs] = chanGeo(M, K, st.L, rn);
+        const FRr = new Float64Array(M * NR), FRi = new Float64Array(M * NR);
+        for (let r = 0; r < NR; r++) { const k = r % K, pth = angs[k][Math.min(Math.floor(r / K), angs[k].length - 1)], u = Math.sin(pth.th); for (let m = 0; m < M; m++) { FRr[m * NR + r] = Math.cos(Math.PI * m * u) / Math.sqrt(M); FRi[m * NR + r] = Math.sin(Math.PI * m * u) / Math.sqrt(M); } }
+        const make = t => {
+          if (t === "dig") return precoder(Hr, Hi, M, K, "zf", 1);
+          if (t === "ana") { const Wr = new Float64Array(M * K), Wi = new Float64Array(M * K); for (let m = 0; m < M; m++) for (let k = 0; k < K; k++) { Wr[m * K + k] = FRr[m * NR + k]; Wi[m * K + k] = FRi[m * NR + k]; } let f = 0; for (let i = 0; i < M * K; i++) f += Wr[i] ** 2 + Wi[i] ** 2; f = 1 / Math.sqrt(f); for (let i = 0; i < M * K; i++) { Wr[i] *= f; Wi[i] *= f; } return [Wr, Wi]; }
+          const [Er, Ei] = cAhB(FRr, FRi, Hr, Hi, M, NR, K), [Gr, Gi] = cAhB(Er, Ei, Er, Ei, NR, K, K), [Ir, Ii] = cinv(Gr, Gi, K), [Br, Bi] = cAB(Er, Ei, Ir, Ii, NR, K, K), [Wr, Wi] = cAB(FRr, FRi, Br, Bi, M, NR, K);
+          let f = 0; for (let i = 0; i < M * K; i++) f += Wr[i] ** 2 + Wi[i] ** 2; f = 1 / Math.sqrt(f); for (let i = 0; i < M * K; i++) { Wr[i] *= f; Wi[i] *= f; } return [Wr, Wi];
+        };
+        for (const t of ["dig", "hyb", "ana"]) {
+          if (t === "dig" && K > M) continue;
+          const [Wr, Wi] = make(t), r = dlSinr(Hr, Hi, Wr, Wi, M, K, 1), C = r.C;
+          SN.forEach((s, i) => { const P = Math.pow(10, s / 10); let sum = 0; for (let k = 0; k < K; k++) { let sg = 0, it = 0; for (let j = 0; j < K; j++) { const v = C[0][k * K + j] ** 2 + C[1][k * K + j] ** 2; j === k ? sg = v : it += v; } sum += Math.log2(1 + P * sg / (P * it + 1)); } res[t][i] += sum / ND; });
+        }
+      }
+      const ym = Math.max(5, Math.ceil(Math.max(...res.dig, ...res.hyb) / 10) * 10);
+      ctx.fillStyle = T.panel; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
+      axes(ctx, T, R0, -10, 30, 0, ym, "SNR (dB)", "sum SE (bit/s/Hz)", { ny: 5, fy: v => v, ylOff: 36 });
+      plotLines(ctx, R0, SN, [{ y: res.dig, c: T.fg, w: 2.2 }, { y: res.hyb, c: T.E, w: 2.4 }, { y: res.ana, c: T.amber, w: 2, dash: [6, 3] }], -10, 30, 0, ym);
+      legend(ctx, T, R0.x + 10, R0.y + 16, [[T.fg, "fully digital (" + M + " RF chains)", "line"], [T.E, "hybrid (" + NR + " RF chains)", "line"], [T.amber, "analog beams only", "line"]]);
+      title(ctx, T, "Sum SE, M = " + M + ", K = " + K + ", " + st.L + " path" + (st.L > 1 ? "s" : "") + " per user", R0.x, R0.y - 10);
+      // architecture diagram
+      ctx.fillStyle = T.panel; ctx.fillRect(R1.x, R1.y, R1.w, R1.h); ctx.strokeStyle = T.border; ctx.strokeRect(R1.x, R1.y, R1.w, R1.h);
+      const nA = Math.min(M, 16), nC = st.arch === "digital" ? nA : st.arch === "hybrid" ? Math.min(NR, 8) : Math.min(K, 8);
+      const box = (x, y, w, h, c, t) => { ctx.fillStyle = c; ctx.globalAlpha = 0.18; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; ctx.strokeStyle = c; ctx.lineWidth = 1.4; ctx.strokeRect(x, y, w, h); if (t) { ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(-Math.PI / 2); label(ctx, T, t, 0, 4, "center", T.fg, "600 10.5px Inter, sans-serif"); ctx.restore(); } };
+      const y0 = R1.y + 30, hh = R1.h - 60, xa = R1.x + 10;
+      label(ctx, T, "K = " + K + " streams", xa, R1.y + 18, "left", T.muted);
+      if (st.arch !== "analog") box(xa + 20, y0, 40, hh, T.violet, "digital precoder");
+      const cx = xa + 80, cyS = hh / nC;
+      for (let c = 0; c < nC; c++) { const y = y0 + cyS * c + cyS * 0.15; box(cx, y, 46, cyS * 0.7, T.H, ""); label(ctx, T, "RF", cx + 23, y + cyS * 0.35 + 4, "center", T.H, "600 9.5px Inter, sans-serif"); }
+      label(ctx, T, (st.arch === "digital" ? M : st.arch === "hybrid" ? NR : K) + " RF chains" + (nC < (st.arch === "digital" ? M : NR) ? " (some drawn)" : ""), cx, R1.y + R1.h - 10, "left", T.H);
+      const ax = R1.x + R1.w - 28, ayS = hh / nA;
+      if (st.arch !== "digital") {
+        box(cx + 66, y0, 60, hh, T.acc, "phase shifters");
+        ctx.globalAlpha = 0.35; ctx.strokeStyle = T.acc; ctx.lineWidth = 0.8;
+        for (let c = 0; c < nC; c++) for (let a = 0; a < nA; a++) { ctx.beginPath(); ctx.moveTo(cx + 126, y0 + cyS * (c + 0.5)); ctx.lineTo(ax - 8, y0 + ayS * (a + 0.5)); ctx.stroke(); }
+        ctx.globalAlpha = 1;
+      } else { ctx.strokeStyle = T.line; for (let a = 0; a < nA; a++) { ctx.beginPath(); ctx.moveTo(cx + 46, y0 + cyS * (a + 0.5)); ctx.lineTo(ax - 8, y0 + ayS * (a + 0.5)); ctx.stroke(); } }
+      for (let a = 0; a < nA; a++) { const y = y0 + ayS * (a + 0.5); ctx.strokeStyle = T.fg; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(ax - 8, y); ctx.lineTo(ax, y); ctx.moveTo(ax, y - 4); ctx.lineTo(ax, y + 4); ctx.lineTo(ax + 7, y - 3); ctx.moveTo(ax, y + 4); ctx.lineTo(ax + 7, y + 7); ctx.stroke(); }
+      label(ctx, T, M + " antennas" + (M > 16 ? " (16 drawn)" : ""), ax + 8, R1.y + 18, "right", T.muted);
+      title(ctx, T, ({ digital: "Fully digital", hybrid: "Hybrid", analog: "Analog only" })[st.arch] + " architecture", R1.x, R1.y - 10);
+      const i20 = 6, frac = res.dig[i20] > 0 ? 100 * res.hyb[i20] / res.dig[i20] : 0;
+      readout.innerHTML = `At 20 dB: fully digital <b>${fmt(res.dig[i20], "bit/s/Hz")}</b> with ${M} RF chains, hybrid <b>${fmt(res.hyb[i20], "bit/s/Hz")}</b> with ${NR} (${frac.toFixed(0)} % of digital with ${(100 * NR / M).toFixed(0)} % of the chains), analog beams only <b>${fmt(res.ana[i20], "bit/s/Hz")}</b>. ` +
+        `With few paths, a beam on each user's strongest path captures most of its energy, which is why hybrid comes close. Add paths and the gap widens: the channel is no longer sparse in angle. Analog-only beams leave the users interfering with each other.`;
+    }
+    onTheme(draw); draw();
+  }
+
+  // ================================================================== C37. pilot contamination
+  function pilotDemo(root) {
+    const W = 760, H = 430, LM = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    const st = { bdb: -6, snr: 0, lm: 6, seed: 1 };
+    const s0 = sl("Interfering user's gain β (relative)", -20, 0, 1, st.bdb, v => v + " dB", v => { st.bdb = v; upd(); });
+    const s1 = sl("SNR per antenna", -10, 20, 1, st.snr, v => v + " dB", v => { st.snr = v; upd(); });
+    const s2 = sl("Mark M =", 0, 10, 1, st.lm, v => Math.pow(2, v), v => { st.lm = v; upd(); });
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row],
+      "Two cells reuse the same pilot sequence. While base station A listens for its user's pilot, the user in cell B sends the same pilot, so A's estimate is a mixture of both channels. Right: uplink spectral efficiency of user A with maximum-ratio combining against the number of antennas, with orthogonal pilots (blue) and with the shared pilot (red). The contaminated curve stops growing at log₂(1 + 1/β²) (dashed).");
+    const R0 = { x: 20, y: 40, w: 270, h: 300 }, R1 = { x: 370, y: 30, w: 360, h: 330 };
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const b = Math.pow(10, st.bdb / 10), p = Math.pow(10, st.snr / 10), rn = rng(st.seed * 29 + 3), res = { o: [], c: [] };
+      LM.forEach(lm => {
+        const M = Math.pow(2, lm), ND = M >= 256 ? 8 : 30; let so = 0, sc = 0;
+        for (let d = 0; d < ND; d++) {
+          let s0r = 0, i0 = 0, n0 = 0, s1r = 0, i1 = 0, n1 = 0;
+          const v0r = [], v0i = [];
+          let a = [0, 0], c1 = [0, 0], a2 = [0, 0], c2 = [0, 0], nn1 = 0, nn2 = 0;
+          for (let m = 0; m < M; m++) {
+            const h0r = gauss(rn) / Math.SQRT2, h0i = gauss(rn) / Math.SQRT2, h1r = gauss(rn) / Math.SQRT2, h1i = gauss(rn) / Math.SQRT2;
+            const wr = gauss(rn) / Math.sqrt(2 * p), wi = gauss(rn) / Math.sqrt(2 * p);
+            const eo = [h0r + wr, h0i + wi], ec = [h0r + Math.sqrt(b) * h1r + wr, h0i + Math.sqrt(b) * h1i + wi];
+            a[0] += eo[0] * h0r + eo[1] * h0i; a[1] += eo[0] * h0i - eo[1] * h0r; c1[0] += eo[0] * h1r + eo[1] * h1i; c1[1] += eo[0] * h1i - eo[1] * h1r; nn1 += eo[0] ** 2 + eo[1] ** 2;
+            a2[0] += ec[0] * h0r + ec[1] * h0i; a2[1] += ec[0] * h0i - ec[1] * h0r; c2[0] += ec[0] * h1r + ec[1] * h1i; c2[1] += ec[0] * h1i - ec[1] * h1r; nn2 += ec[0] ** 2 + ec[1] ** 2;
+          }
+          so += Math.log2(1 + p * (a[0] ** 2 + a[1] ** 2) / (p * b * (c1[0] ** 2 + c1[1] ** 2) + nn1)) / ND;
+          sc += Math.log2(1 + p * (a2[0] ** 2 + a2[1] ** 2) / (p * b * (c2[0] ** 2 + c2[1] ** 2) + nn2)) / ND;
+        }
+        res.o.push(so); res.c.push(sc);
+      });
+      const lim = Math.log2(1 + 1 / (b * b)), ym = Math.max(4, Math.ceil(Math.max(...res.o, lim) + 1));
+      // cells cartoon
+      const hex = (cx, cy, r, c) => { ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i; ctx.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); } ctx.closePath(); ctx.fillStyle = c; ctx.globalAlpha = 0.1; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = c; ctx.lineWidth = 1.4; ctx.stroke(); };
+      const A = [R0.x + 80, R0.y + 110], B = [R0.x + 200, R0.y + 180];
+      hex(A[0], A[1], 70, T.E); hex(B[0], B[1], 70, T.violet);
+      const tower = (x, y, c, t) => { ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y + 14); ctx.lineTo(x, y - 14); ctx.moveTo(x - 8, y + 14); ctx.lineTo(x, y - 14); ctx.lineTo(x + 8, y + 14); ctx.stroke(); label(ctx, T, t, x, y + 28, "center", c, "600 10.5px Inter, sans-serif"); };
+      tower(A[0], A[1], T.E, "BS A"); tower(B[0], B[1], T.violet, "BS B");
+      const uA = [A[0] - 40, A[1] - 34], uB = [B[0] - 26, B[1] - 40];
+      [[uA, T.E, "user A", -10], [uB, T.violet, "user B", 20]].forEach(([u, c, t, dy]) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(u[0], u[1], 6, 0, 7); ctx.fill(); label(ctx, T, t, u[0], u[1] + dy, "center", c, "600 10px Inter, sans-serif"); });
+      arrow(ctx, uA[0] + 6, uA[1] + 6, A[0] - 6, A[1] - 12, T.E, 1.8);
+      ctx.setLineDash([5, 3]); arrow(ctx, uB[0] - 6, uB[1] - 2, A[0] + 8, A[1] - 6, T.H, 1.8); ctx.setLineDash([]);
+      label(ctx, T, "same pilot, gain β", (uB[0] + A[0]) / 2 + 10, (uB[1] + A[1]) / 2 - 12, "left", T.H, "600 10px Inter, sans-serif");
+      label(ctx, T, "BS A estimates ĥ = h_A + √β·h_B + noise", R0.x, R0.y + R0.h - 10, "left", T.fg, "11px Inter, sans-serif");
+      title(ctx, T, "Two cells, one pilot", R0.x, R0.y - 14);
+      ctx.fillStyle = T.panel; ctx.fillRect(R1.x, R1.y, R1.w, R1.h);
+      axes(ctx, T, R1, 0, 10, 0, ym, "antennas M (log₂)", "SE of user A (bit/s/Hz)", { nx: 10, ny: 4, fx: v => Math.pow(2, v), fy: v => v, ylOff: 32 });
+      plotLines(ctx, R1, LM, [{ y: res.o, c: T.E, w: 2.4 }, { y: res.c, c: T.H, w: 2.4 }, { y: LM.map(() => lim), c: T.H, w: 1.2, dash: [5, 3] }], 0, 10, 0, ym);
+      [[res.o, T.E], [res.c, T.H]].forEach(([r, c]) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(mapX(R1, st.lm, 0, 10), mapY(R1, r[st.lm], 0, ym), 4.5, 0, 7); ctx.fill(); });
+      legend(ctx, T, R1.x + 10, R1.y + 16, [[T.E, "orthogonal pilots", "line"], [T.H, "shared pilot", "line"]]);
+      title(ctx, T, "Uplink SE, maximum-ratio combining", R1.x, R1.y - 10);
+      readout.innerHTML = `At M = ${Math.pow(2, st.lm)}: orthogonal pilots <b>${fmt(res.o[st.lm], "bit/s/Hz")}</b>, shared pilot <b>${fmt(res.c[st.lm], "bit/s/Hz")}</b>. ` +
+        `The contaminated estimate points partly at user B, so the combiner amplifies B's data exactly as much as A's channel component: noise and uncorrelated interference average out as M grows, this coherent interference does not. SE saturates at <b>${fmt(lim, "bit/s/Hz")}</b> (β = ${st.bdb} dB). Remedies: pilot reuse across cells, MMSE estimation exploiting different spatial correlation, and multi-cell MMSE processing.`;
+    }
+    onTheme(draw); draw();
+  }
+
+  // ================================================================== C38. spectral efficiency and power scaling laws
+  function scalingDemo(root) {
+    const W = 760, H = 410;
+    const st = { al: 0.5, edb: 0, tp: 10 };
+    const s0 = sl("Power scaling exponent α (p = E / M^α)", 0, 1, 0.05, st.al, v => v.toFixed(2), v => { st.al = v; upd(); });
+    const s1 = sl("E (SNR with one antenna)", -10, 20, 1, st.edb, v => v + " dB", v => { st.edb = v; upd(); });
+    const s2 = sl("Pilot length τp", 1, 40, 1, st.tp, v => v, v => { st.tp = v; upd(); });
+    const upd = throttled(draw);
+    const { ctx, readout } = setup(root, W, H, [s0.row, s1.row, s2.row],
+      "A single user in the uplink with maximum-ratio combining. As the array grows, the user's transmit power is cut as p = E/M^α. Left: spectral efficiency against M with perfect channel knowledge (black) and with channels estimated from τp pilot symbols sent at the same power (blue). Right: the transmit power it takes. With perfect CSI, power can drop as 1/M; with estimated CSI only as 1/√M.");
+    const R0 = { x: 60, y: 30, w: 400, h: 320 }, R1 = { x: 540, y: 30, w: 190, h: 320 };
+    function draw() {
+      const T = theme(); frame(ctx, T, W, H);
+      const E = Math.pow(10, st.edb / 10), xs = [], sp = [], si = [], ref = [], pw = [];
+      for (let v = 0; v <= 12.001; v += 0.05) {
+        const M = Math.pow(2, v), p = E / Math.pow(M, st.al), g = st.tp * p / (1 + st.tp * p), p2 = E / Math.sqrt(M), g2 = st.tp * p2 / (1 + st.tp * p2);
+        xs.push(v); sp.push(Math.log2(1 + M * p)); si.push(Math.log2(1 + M * p * g / (1 + p * (1 - g)))); ref.push(Math.log2(1 + M * p2 * g2 / (1 + p2 * (1 - g2)))); pw.push(10 * Math.log10(p));
+      }
+      const ym = Math.max(4, Math.ceil(Math.max(...sp.slice(0, -1), ...si) + 1));
+      ctx.fillStyle = T.panel; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
+      axes(ctx, T, R0, 0, 12, 0, ym, "antennas M (log₂)", "SE (bit/s/Hz)", { nx: 6, ny: 4, fx: v => Math.pow(2, v), fy: v => v, ylOff: 32 });
+      plotLines(ctx, R0, xs, [{ y: sp, c: T.fg, w: 2.2 }, { y: si, c: T.E, w: 2.4 }, { y: ref, c: T.line, w: 1.2, dash: [5, 3] }], 0, 12, 0, ym);
+      legend(ctx, T, R0.x + 10, R0.y + 16, [[T.fg, "perfect CSI", "line"], [T.E, "estimated CSI", "line"], [T.line, "estimated CSI, α = 0.5", "line"]]);
+      title(ctx, T, "Spectral efficiency, p = E / M^" + st.al.toFixed(2), R0.x, R0.y - 10);
+      const pmin = Math.min(...pw), pmax = Math.max(...pw), y0 = Math.floor(Math.min(pmin, -10) / 10) * 10, y1 = Math.ceil(Math.max(pmax, 0) / 10) * 10 + 0.001;
+      ctx.fillStyle = T.panel; ctx.fillRect(R1.x, R1.y, R1.w, R1.h);
+      axes(ctx, T, R1, 0, 12, y0, y1, "M (log₂)", "transmit power p (dB)", { nx: 3, ny: 4, fx: v => Math.pow(2, v), fy: v => Math.round(v), ylOff: 30 });
+      plotLines(ctx, R1, xs, [{ y: pw, c: T.H, w: 2.2 }], 0, 12, y0, y1);
+      title(ctx, T, "Power per user", R1.x, R1.y - 10);
+      const law = st.al < 0.5 - 1e-9 ? "grows" : st.al > 0.5 + 1e-9 ? "falls to zero" : "converges to a constant";
+      const lawP = st.al < 1 - 1e-9 ? "grows" : "converges to a constant";
+      readout.innerHTML = `With p = E/M^${st.al.toFixed(2)}, at M = 1024 the user transmits <b>${fmt(10 * Math.log10(E / Math.pow(1024, st.al)), "dB")}</b> relative to a single-antenna link. With perfect CSI the SE ${lawP} (SINR = M·p = E·M^${(1 - st.al).toFixed(2)}); with estimated CSI it ${law}${st.al > 0 ? ", because the estimation quality also drops with p" : ""}, and the SINR grows like τp·E²·M^${(1 - 2 * st.al).toFixed(2)}. ` +
+        `This is the massive-MIMO power scaling law: double the antennas, halve the radiated power (perfect CSI) or cut it by 1.5 dB (realistic CSI), and keep the same rate.`;
+    }
+    onTheme(draw); draw();
+  }
+
   // ------------------------------------------------------------------ bootstrap
   const DEMOS = {
     "c-chain": chainDemo, "c-coding": codingDemo, "c-mapping": mappingDemo, "c-pulse": pulseDemo, "c-iq": iqDemo2, "c-noise": noiseDemo,
     "c-detect": detectDemo, "c-sync": syncDemo, "c-chest": chestDemo,
     "c-pathloss": pathlossDemo, "c-fading": fadingDemo, "c-delay": delayDemo, "c-doppler": dopplerDemo, "c-tdl": svDemo, "c-mimoch": mimoChDemo, "c-regimes": regimesDemo,
-    "c-isi": isiDemo, "c-ofdm2": ofdmDemo, "c-ici": iciDemo, "c-div": diversityDemo, "c-cap": capacityDemo, "c-wf": waterDemo, "c-ma": maDemo
+    "c-isi": isiDemo, "c-ofdm2": ofdmDemo, "c-ici": iciDemo, "c-div": diversityDemo, "c-cap": capacityDemo, "c-wf": waterDemo, "c-ma": maDemo,
+    "c-tdd": tddDemo, "c-muflow": muFlowDemo, "c-harden": hardenDemo, "c-fav": favDemo, "c-precode": precodeDemo, "c-combine": combineDemo, "c-hybrid": hybridDemo, "c-pilotc": pilotDemo, "c-scaling": scalingDemo
   };
   function init() {
     document.querySelectorAll(".nf-demo:not([data-ready])").forEach(root => {

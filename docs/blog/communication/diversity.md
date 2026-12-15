@@ -49,7 +49,7 @@ Things to try:
 | **Polarization** | two orthogonal polarizations | depolarizing scatterers |
 
 Transmit antennas can also give diversity, without channel knowledge, with space-time codes such as Alamouti's. With many
-antennas, diversity becomes [channel hardening](index.md) (Part 4): the combined channel hardly fades at all.
+antennas, diversity becomes [channel hardening](channel-hardening.md): the combined channel hardly fades at all.
 
 ??? note "The maths: MRC and the diversity order"
     With branch gains $h_l$ and the same symbol on every branch, MRC weights each branch by $h_l^*$, so the combined SNR is the sum

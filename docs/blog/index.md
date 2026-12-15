@@ -98,6 +98,15 @@ one another, but each post states what it assumes, so you can also jump straight
 | [Channel Capacity: AWGN, Fading and Bandwidth](communication/channel-capacity.md) | Communication | <span class="nf-status ready">published</span> |
 | [MIMO: The SVD and Water-Filling](communication/mimo-svd-waterfilling.md) | Communication | <span class="nf-status ready">published</span> |
 | [Multiple Access: OFDMA, SDMA and NOMA](communication/multiple-access.md) | Communication | <span class="nf-status ready">published</span> |
+| [TDD, Reciprocity and the Coherence Block](communication/tdd-reciprocity.md) | Communication | <span class="nf-status ready">published</span> |
+| [From Bits to Antennas: The Multi-User MIMO Signal Flow](communication/mu-mimo-signal-flow.md) | Communication | <span class="nf-status ready">published</span> |
+| [Channel Hardening](communication/channel-hardening.md) | Communication | <span class="nf-status ready">published</span> |
+| [Favorable Propagation](communication/favorable-propagation.md) | Communication | <span class="nf-status ready">published</span> |
+| [Linear Precoding: MRT, ZF and RZF](communication/linear-precoders.md) | Communication | <span class="nf-status ready">published</span> |
+| [Uplink Combining: MR, ZF and MMSE](communication/uplink-combining.md) | Communication | <span class="nf-status ready">published</span> |
+| [Types of Precoders: Linear, Nonlinear and Hybrid](communication/precoder-types.md) | Communication | <span class="nf-status ready">published</span> |
+| [Pilot Contamination](communication/pilot-contamination.md) | Communication | <span class="nf-status ready">published</span> |
+| [Spectral Efficiency and Power Scaling Laws](communication/massive-mimo-scaling.md) | Communication | <span class="nf-status ready">published</span> |
 | [Regions & Boundaries](communication/regions-and-boundaries.md) | Communication | <span class="nf-status">outline</span> |
 | [Degrees of Freedom](communication/degrees-of-freedom.md) | Communication | <span class="nf-status">outline</span> |
 | [Near-Field Capacity](communication/capacity.md) | Communication | <span class="nf-status">outline</span> |

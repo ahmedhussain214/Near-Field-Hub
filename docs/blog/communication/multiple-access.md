@@ -87,4 +87,4 @@ several users are mapped onto the antennas.
 
 ---
 
-:octicons-arrow-left-24: [MIMO: The SVD and Water-Filling](mimo-svd-waterfilling.md)
+:octicons-arrow-left-24: [MIMO: The SVD and Water-Filling](mimo-svd-waterfilling.md) &nbsp;·&nbsp; [TDD, Reciprocity and the Coherence Block](tdd-reciprocity.md) :octicons-arrow-right-24:

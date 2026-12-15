@@ -64,7 +64,7 @@ Things to try:
 
 On a non-fading link, the bit error rate of BPSK falls exponentially with SNR. Under Rayleigh fading it falls only as
 **1/(4·SNR)**: 10 dB more power buys only ten times fewer errors. Almost all errors come from the rare deep fades. The cure is
-**diversity**: several independently fading copies rarely fade together ([Diversity](diversity.md)), and many antennas [harden](index.md) the
+**diversity**: several independently fading copies rarely fade together ([Diversity](diversity.md)), and many antennas [harden](channel-hardening.md) the
 channel (Part 4).
 
 ??? note "The maths: Rayleigh and Rician statistics"

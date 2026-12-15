@@ -41,9 +41,22 @@ arrays. Each post has an interactive demo; the maths sits in collapsible boxes.
 | 6 | [MIMO: The SVD and Water-Filling](mimo-svd-waterfilling.md) | <span class="nf-status ready">published</span> |
 | 7 | [Multiple Access: OFDMA, SDMA and NOMA](multiple-access.md) | <span class="nf-status ready">published</span> |
 
+**Part 4: Massive MIMO**
+
+| # | Post | Status |
+|---|---|---|
+| 1 | [TDD, Reciprocity and the Coherence Block](tdd-reciprocity.md) | <span class="nf-status ready">published</span> |
+| 2 | [From Bits to Antennas: The Multi-User MIMO Signal Flow](mu-mimo-signal-flow.md) | <span class="nf-status ready">published</span> |
+| 3 | [Channel Hardening](channel-hardening.md) | <span class="nf-status ready">published</span> |
+| 4 | [Favorable Propagation](favorable-propagation.md) | <span class="nf-status ready">published</span> |
+| 5 | [Linear Precoding: MRT, ZF and RZF](linear-precoders.md) | <span class="nf-status ready">published</span> |
+| 6 | [Uplink Combining: MR, ZF and MMSE](uplink-combining.md) | <span class="nf-status ready">published</span> |
+| 7 | [Types of Precoders: Linear, Nonlinear and Hybrid](precoder-types.md) | <span class="nf-status ready">published</span> |
+| 8 | [Pilot Contamination](pilot-contamination.md) | <span class="nf-status ready">published</span> |
+| 9 | [Spectral Efficiency and Power Scaling Laws](massive-mimo-scaling.md) | <span class="nf-status ready">published</span> |
+
 **Coming next**
 
-- **Part 4: Massive MIMO.** TDD and reciprocity, how bits reach every antenna in multi-user MIMO, channel hardening, favorable propagation, precoders and combiners, pilot contamination, spectral efficiency.
 - **Part 5: Near-field models and boundaries.** Plane, uniform spherical and non-uniform spherical waves; λ/2π, the Fresnel distance, 1.2D, 2D, the Rayleigh distance and the EBRD.
 - **Part 6: Near-field communication.** Range multiplexing, degrees of freedom, polar codebooks, channel estimation, beam training, sparse arrays, sidelobes, jammer nulling and wideband hybrid arrays.
 

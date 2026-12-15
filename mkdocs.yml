@@ -150,6 +150,15 @@ nav:
           - "Channel Capacity: AWGN, Fading and Bandwidth": blog/communication/channel-capacity.md
           - "MIMO: The SVD and Water-Filling": blog/communication/mimo-svd-waterfilling.md
           - "Multiple Access: OFDMA, SDMA and NOMA": blog/communication/multiple-access.md
+          - "TDD, Reciprocity and the Coherence Block": blog/communication/tdd-reciprocity.md
+          - "From Bits to Antennas: The Multi-User MIMO Signal Flow": blog/communication/mu-mimo-signal-flow.md
+          - "Channel Hardening": blog/communication/channel-hardening.md
+          - "Favorable Propagation": blog/communication/favorable-propagation.md
+          - "Linear Precoding: MRT, ZF and RZF": blog/communication/linear-precoders.md
+          - "Uplink Combining: MR, ZF and MMSE": blog/communication/uplink-combining.md
+          - "Types of Precoders: Linear, Nonlinear and Hybrid": blog/communication/precoder-types.md
+          - "Pilot Contamination": blog/communication/pilot-contamination.md
+          - "Spectral Efficiency and Power Scaling Laws": blog/communication/massive-mimo-scaling.md
           - Regions & Boundaries: blog/communication/regions-and-boundaries.md
           - Degrees of Freedom: blog/communication/degrees-of-freedom.md
           - Near-Field Capacity: blog/communication/capacity.md
