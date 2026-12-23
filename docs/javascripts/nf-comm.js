@@ -4444,6 +4444,8 @@
     "c-sparse": sparseDemo, "c-thin": thinDemo, "c-geom": geomDemo, "c-sll": sllDemo, "c-jam": jamDemo, "c-wb": wbDemo, "c-vr": vrDemo,
     "c-toy": toyDemo, "c-nulls": nullsDemo, "c-metrics": metricsDemo, "c-zfpa": zfpaDemo, "c-sinrt": sinrtDemo, "c-wmmse": wmmseDemo, "c-hardnum": hardNumDemo
   };
+  window.NFC = { C0, el, fmt, fmtLen, slider, selectCtrl, button, theme, roundRect, frame, setup, pointer, onTheme, runLoop, throttled, sinc, parula, heat, heatSigned, axes, title, colorbar, fft, rng, gauss, legend,
+    plotLines, mapX, mapY, vline, hline, label, arrow, spec, cabs, db, sl, erfc, logAx, mark, fmtL, plane, vec, dB10, fmtDb, lg2, jain, cinv, cdot, cmatvec, rinv, rdot, width3, hann, fmtT };
   function init() {
     document.querySelectorAll(".nf-demo:not([data-ready])").forEach(root => {
       const fn = DEMOS[root.dataset.demo];

@@ -61,6 +61,7 @@ extra_javascript:
   - javascripts/nf-loc.js
   - javascripts/nf-sens.js
   - javascripts/nf-comm.js
+  - javascripts/nf-isac.js
 
 markdown_extensions:
   - abbr
@@ -186,6 +187,18 @@ nav:
           - "Meeting SINR Targets with Minimum Power": blog/communication/sinr-targets.md
           - "WMMSE: Maximising the Sum Rate by Iteration": blog/communication/wmmse.md
           - "Channel Hardening by Numbers": blog/communication/channel-hardening-numbers.md
+      - ISAC:
+          - blog/isac/index.md
+          - "What Is ISAC? One Waveform, Two Jobs": blog/isac/isac-introduction.md
+          - "Two Link Budgets from One Signal: 1/d² Against 1/d⁴": blog/isac/isac-link-budgets.md
+          - "Time Scales: Communication Versus Radar": blog/isac/isac-time-scales.md
+          - "Monostatic, Bistatic and Networked ISAC": blog/isac/isac-architectures.md
+          - "Deterministic Versus Random Waveforms": blog/isac/deterministic-vs-random.md
+          - "Known Channel or Known Data: Two Water-Fillings": blog/isac/known-vs-unknown.md
+          - "One Beam, Two Jobs: Pointing at Users, Illuminating Targets": blog/isac/isac-beamforming.md
+          - "Duty Cycle and Full Duplex: Listening While Transmitting": blog/isac/full-duplex-duty-cycle.md
+          - "How Each Helps the Other: Sensing-Assisted Communication and Beyond": blog/isac/sensing-assisted-communication.md
+          - "Radar Versus Communication: 24 Ideas on Convergence, Divergence and Synergy": blog/isac/radar-vs-comm-ideas.md
       - Sensing:
           - blog/sensing/index.md
           - "What a Radar Measures": blog/sensing/radar-introduction.md
