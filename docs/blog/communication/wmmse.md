@@ -79,6 +79,8 @@ often close to optimal.
     (quadratic in **W**, closed form in **u** and **ω**), which yields the three updates above. Each iteration costs one M × M
     inverse per bisection step on μ.
 
+**Related:** [Precoding Metrics: Sum Rate, Fairness and Energy Efficiency](precoding-metrics.md)
+
 ## Further reading
 
 - Q. Shi, M. Razaviyayn, Z.-Q. Luo and C. He, "An iteratively weighted MMSE approach to distributed sum-utility maximization for a MIMO interfering broadcast channel," *IEEE Trans. Signal Process.*, vol. 59, no. 9, 2011.

@@ -52,6 +52,8 @@ same reason as here: a shared beam reuses energy that a switched system would wa
     program after relaxation, and the relaxation is tight for the cases studied by Liu et al.: the optimum uses one beam per user
     plus at most one extra sensing beam.
 
+**Related:** [Precoding in a 2×2 Toy: Reading the Effective Channel](../communication/precoding-toy.md) · [Meeting SINR Targets with Minimum Power](../communication/sinr-targets.md)
+
 ## Further reading
 
 - F. Liu, L. Zhou, C. Masouros, A. Li, W. Luo and A. Petropulu, "Toward dual-functional radar-communication systems: optimal waveform design," *IEEE Trans. Signal Process.*, vol. 66, no. 16, 2018.

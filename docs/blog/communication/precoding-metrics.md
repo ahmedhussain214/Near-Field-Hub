@@ -69,6 +69,8 @@ Things to try (defaults: SNR 10 dB at 1 W, users 50° apart, user 2 is 6 dB weak
     Weighted sum rate is NP-hard in general; [WMMSE](wmmse.md) finds good local optima. Energy efficiency is a fractional
     program: Dinkelbach's method turns it into a sequence of subtractive problems $\max\, B R(P) - \lambda(P/\eta + P_c)$.
 
+**Related:** [Known Channel or Known Data: Two Water-Fillings](../isac/known-vs-unknown.md) · [Radar Versus Communication: 24 Ideas on Convergence, Divergence and Synergy](../isac/radar-vs-comm-ideas.md)
+
 ## Further reading
 
 - E. Björnson, M. Bengtsson and B. Ottersten, "Optimal multiuser transmit beamforming: a difficult problem with a simple solution structure," *IEEE Signal Process. Mag.*, vol. 31, no. 4, 2014.

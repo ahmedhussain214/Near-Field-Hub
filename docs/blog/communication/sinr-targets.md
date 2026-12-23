@@ -68,6 +68,8 @@ optimally.
     feasible exactly when the spectral radius of $\mathbf D\boldsymbol\Psi$ is below one. The uplink iteration is a standard
     interference function in Yates's sense, which guarantees convergence to the unique fixed point.
 
+**Related:** [One Beam, Two Jobs: Pointing at Users, Illuminating Targets](../isac/isac-beamforming.md)
+
 ## Further reading
 
 - F. Rashid-Farrokhi, K. J. R. Liu and L. Tassiulas, "Transmit beamforming and power control for cellular wireless systems," *IEEE J. Sel. Areas Commun.*, vol. 16, no. 8, 1998.

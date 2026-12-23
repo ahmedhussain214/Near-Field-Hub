@@ -56,6 +56,8 @@ architectures](isac-architectures.md).
     L_{\rm iso} \ge P_t - kTBF - (6.02b + 1.76).
     $$
 
+**Related:** [FMCW Radar](../sensing/fmcw-radar.md) · [Pulses, PRF and Ambiguity](../sensing/radar-waveforms-prf.md)
+
 ## Further reading
 
 - C. Baquero Barneto, T. Riihonen, M. Turunen, L. Anttila, M. Fleischer, K. Stadius, J. Ryynänen and M. Valkama, "Full-duplex OFDM radar with LTE and 5G NR waveforms: challenges, solutions, and measurements," *IEEE Trans. Microw. Theory Techn.*, vol. 67, no. 10, 2019.

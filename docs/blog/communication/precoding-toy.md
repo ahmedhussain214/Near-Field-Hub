@@ -80,6 +80,8 @@ Things to try:
     $\mathbf E = \mathbf I/\sqrt{\mathrm{tr}((\mathbf H^T\mathbf H)^{-1})}$: the worse conditioned $\mathbf H^T\mathbf H$, the
     smaller the diagonal.
 
+**Related:** [One Beam, Two Jobs: Pointing at Users, Illuminating Targets](../isac/isac-beamforming.md)
+
 ## Further reading
 
 - C. B. Peel, B. M. Hochwald and A. L. Swindlehurst, "A vector-perturbation technique for near-capacity multiantenna multiuser communication, Part I: channel inversion and regularization," *IEEE Trans. Commun.*, vol. 53, no. 1, 2005.

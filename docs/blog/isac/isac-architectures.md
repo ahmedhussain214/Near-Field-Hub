@@ -57,6 +57,8 @@ receivers so that offsets cancel.
     with δ the angle between the velocity and the bistatic bisector. Both range and Doppler resolution degrade by
     $1/\cos(\beta/2)$, which tends to infinity on the baseline (forward scatter).
 
+**Related:** [MIMO Radar and the Virtual Array](../sensing/mimo-radar.md)
+
 ## Further reading
 
 - N. J. Willis, *Bistatic Radar*, 2nd ed., SciTech, 2005.

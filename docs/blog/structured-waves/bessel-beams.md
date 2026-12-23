@@ -37,6 +37,10 @@ Things to try (30 GHz):
 - **α = 10°.** The core shrinks to 2.2 cm but the range falls to 1.1 m. Narrow and long cannot both come from one aperture.
 - **a = 30 cm.** The range grows to 4.3 m with the same core.
 - **Cross-section.** The computed profile matches $J_0^2$ almost exactly inside the Bessel zone.
+- **On-axis intensity (top right).** The core keeps its *width*, not its *brightness*. Ideal stationary-phase theory says
+  the on-axis intensity grows steadily up to z_max; with an aperture only 20 wavelengths in radius, edge diffraction turns
+  that ramp into a hump that peaks near z_max/2 (about 1.4 m here) and fades by z_max. A smoother (apodised) aperture edge
+  flattens it.
 
 ## 2. The price
 
@@ -48,7 +52,9 @@ partial blockage (next post).
 ??? note "The maths: stationary phase on the axicon"
     The field on the axis is $U(0,z) \propto \int_0^a e^{-ik\sin\alpha\,\rho}e^{ik\rho^2/2z}\rho\,d\rho$, stationary at
     $\rho_s = z\sin\alpha$ (approximately $z\tan\alpha$). The point z is fed by the ring at radius $\rho_s$, so on-axis intensity
-    grows with z (larger rings carry more area) until $\rho_s$ reaches a: hence $z_{\max} = a/\tan\alpha$. Inside the zone the
+    grows with z (larger rings carry more area) until $\rho_s$ reaches a: hence $z_{\max} = a/\tan\alpha$. This is the
+    large-aperture limit; when $a$ is only tens of wavelengths the edge adds diffraction ripples and shifts the peak toward the
+    middle of the zone, as the demo shows. Inside the zone the
     transverse profile is $J_0(k\sin\alpha\,r)$, the zeroth-order Bessel function, whose first zero is at 2.405.
 
 ## Further reading

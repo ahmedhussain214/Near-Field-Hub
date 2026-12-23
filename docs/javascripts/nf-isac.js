@@ -105,7 +105,7 @@
 
   // ================================================================== I3. time scales: communication versus radar
   function timesDemo(root) {
-    const W0 = 760, H0 = 400;
+    const W0 = 760, H0 = 350;
     const st = { mu: 3, B: 400, f: 28, v: 60, R: 50, slots: 80 };
     const p0 = selectCtrl("5G NR numerology μ", [0, 1, 2, 3, 4].map(m => [String(m), "μ = " + m + " (Δf = " + 15 * Math.pow(2, m) + " kHz)"]), v => { st.mu = +v; upd(); });
     p0.sel.value = "3";
@@ -116,7 +116,7 @@
     const s4 = sl("Radar integration (slots)", 1, 640, 1, st.slots, v => v, v => { st.slots = v; upd(); });
     const { ctx, readout } = setup(root, W0, H0, [p0.row, s0.row, s1.row, s2.row, s3.row, s4.row],
       "Every time scale of an OFDM link on one logarithmic axis, communication on top, radar below. Teal entries are the same physical quantity seen from both sides: the sample period is also the range-bin time, the OFDM symbol is the radar's pulse repetition interval, and a run of slots is its coherent processing interval.");
-    const R = { x: 30, y: 44, w: 700, h: 320 }, upd = throttled(draw);
+    const R = { x: 30, y: 44, w: 700, h: 270 }, upd = throttled(draw);
     function draw() {
       const T = theme(), df = 15e3 * Math.pow(2, st.mu), B = st.B * 1e6, fc = st.f * 1e9, lam = C0 / fc, v = st.v / 3.6;
       const Tu = 1 / df, Tcp = 144 / 2048 * Tu, Tsym = Tu + Tcp, Tslot = 14 * Tsym, Tcpi = st.slots * Tslot, fD = v / lam, Tc = 0.423 / fD;
@@ -131,7 +131,7 @@
       const X = t => mapX(R, Math.log10(t), l0, l1), mid = R.y + R.h / 2;
       ctx.strokeStyle = T.border; ctx.beginPath(); ctx.moveTo(R.x, mid); ctx.lineTo(R.x + R.w, mid); ctx.stroke();
       for (let e = l0; e <= l1; e++) { const x = mapX(R, e, l0, l1); ctx.fillStyle = T.muted; ctx.fillRect(x, mid - 4, 1, 8); label(ctx, T, fmtT(Math.pow(10, e)).replace(".00", ""), x, mid + 16, "center", T.muted, "9.5px Inter, sans-serif"); }
-      label(ctx, T, "COMMUNICATION", R.x, R.y + 4, "left", T.E, "700 10.5px Inter, sans-serif"); label(ctx, T, "RADAR", R.x, R.y + R.h - 2, "left", T.H, "700 10.5px Inter, sans-serif");
+      label(ctx, T, "COMMUNICATION", R.x, R.y + 4, "left", T.E, "700 10.5px Inter, sans-serif"); label(ctx, T, "RADAR", R.x, R.y + R.h + 20, "left", T.H, "700 10.5px Inter, sans-serif");
       const rows = { comm: [], radar: [] };
       items.forEach(([side, nm, t, c]) => {
         if (!isFinite(t) || t <= 0) return; const x = Math.max(R.x, Math.min(R.x + R.w, X(t))), up = side === "comm";
@@ -402,7 +402,7 @@
       const y0 = -140, y1 = 50;
       frame(ctx, T, W0, H0);
       title(ctx, T, "Power levels at the receiver input (dBm)", R.x, 24);
-      axes(ctx, T, R, 0, 1, y0, y1, "", "dBm", { nx: 1, fx: () => "" });
+      axes(ctx, T, R, 0, 1, y0, y1, "", "dBm", { nx: 1, fx: () => "", fy: v => +v.toFixed(0) });
       const bars = [["transmit power", st.pt, T.muted], ["leakage (Tx − isolation)", leak, T.H], ["ADC quantisation floor", qfl, T.amber], ["thermal noise", noise, T.violet], ["target echo", echo, T.acc]];
       bars.forEach(([nm, v, c], i) => {
         const Y = mapY(R, Math.max(y0, Math.min(y1, v)), y0, y1), x = R.x + 20 + i * 76;

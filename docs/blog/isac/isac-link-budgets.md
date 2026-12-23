@@ -56,6 +56,8 @@ receiver closer to the target collects the echo.
     independent of B (more bandwidth adds noise and processing gain in equal measure) and proportional to the fourth root of
     every other factor: 12 dB more power or gain doubles the radar range, while 6 dB doubles the comm range.
 
+**Related:** [Path Loss and the Link Budget](../communication/path-loss-link-budget.md)
+
 ## Further reading
 
 - M. A. Richards, *Fundamentals of Radar Signal Processing*, 2nd ed., McGraw-Hill, 2014.

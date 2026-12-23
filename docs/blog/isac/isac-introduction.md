@@ -67,6 +67,8 @@ series examines each of these, alongside the ways the two functions help each ot
     and, knowing $\mathbf x$, must recover the target parameters $(\alpha_\ell, \theta_\ell, \tau_\ell, \nu_\ell)$. The same
     $\mathbf x$ appears in both equations: in one it is the unknown, in the other it is known.
 
+**Related:** [What a Radar Measures](../sensing/radar-introduction.md) · [Precoding in a 2×2 Toy: Reading the Effective Channel](../communication/precoding-toy.md)
+
 ## Further reading
 
 - F. Liu, Y. Cui, C. Masouros, J. Xu, T. X. Han, Y. C. Eldar and S. Buzzi, "Integrated sensing and communications: toward dual-functional wireless networks for 6G and beyond," *IEEE J. Sel. Areas Commun.*, vol. 40, no. 6, 2022.

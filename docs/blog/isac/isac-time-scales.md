@@ -64,6 +64,8 @@ resolution, and wide bandwidth parts for range resolution.
     For an echo delay $\tau > T_{\rm CP}$ the FFT window of symbol m contains part of symbol m − 1: inter-symbol interference
     whose power grows as $(\tau - T_{\rm CP})/T_{\rm sym}$.
 
+**Related:** [Doppler Processing and the Range–Doppler Map](../sensing/doppler-processing.md)
+
 ## Further reading
 
 - C. Sturm and W. Wiesbeck, "Waveform design and signal processing aspects for fusion of wireless communications and radar sensing," *Proc. IEEE*, vol. 99, no. 7, 2011.

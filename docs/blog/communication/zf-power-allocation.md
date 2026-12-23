@@ -55,6 +55,8 @@ Things to try:
     bisection. Keeping the ZF directions and optimising only the powers is not jointly optimal: the next posts optimise the
     directions too.
 
+**Related:** [Known Channel or Known Data: Two Water-Fillings](../isac/known-vs-unknown.md)
+
 ## Further reading
 
 - T. Yoo and A. Goldsmith, "On the optimality of multiantenna broadcast scheduling using zero-forcing beamforming," *IEEE J. Sel. Areas Commun.*, vol. 24, no. 3, 2006.

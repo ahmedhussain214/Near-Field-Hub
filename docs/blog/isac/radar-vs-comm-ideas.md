@@ -62,6 +62,8 @@ Radar and communication are two readings of the same physics, so every compariso
     freedom) must be split between them; complementarity when the output of one is an input of the other (estimated
     $\boldsymbol\eta$ predicts $\mathbf h$; decoded $\mathbf x$ is a known reference for sensing).
 
+**Related:** [Near-Field Radar: Range from Wavefront Curvature](../sensing/near-field-radar.md) · [Precoding Metrics: Sum Rate, Fairness and Energy Efficiency](../communication/precoding-metrics.md)
+
 ## Further reading
 
 - F. Liu, Y. Cui, C. Masouros, J. Xu, T. X. Han, Y. C. Eldar and S. Buzzi, "Integrated sensing and communications: toward dual-functional wireless networks for 6G and beyond," *IEEE J. Sel. Areas Commun.*, vol. 40, no. 6, 2022.

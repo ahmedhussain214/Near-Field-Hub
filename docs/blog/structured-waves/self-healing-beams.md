@@ -50,6 +50,8 @@ of the whole link. Experiments at THz frequencies have demonstrated data links t
     still concentrated on the ring $k_r = k\sin\alpha$, rebuilds the $J_0$ pattern, apart from the conical "shadow" whose
     geometric extent is $r_{\rm obs}/\tan\alpha$.
 
+**Related:** [How Each Helps the Other: Sensing-Assisted Communication and Beyond](../isac/sensing-assisted-communication.md)
+
 ## Further reading
 
 - Z. Bouchal, J. Wagner and M. Chlup, "Self-reconstruction of a distorted nondiffracting beam," *Opt. Commun.*, vol. 151, 1998.

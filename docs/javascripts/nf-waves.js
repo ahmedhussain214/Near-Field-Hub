@@ -138,7 +138,7 @@
       if (st.kind === "bessel") { mark(ctx, T, R, mapX(R, Math.min(zmax, 4), zs[0], 4), T.acc, "z_max = a/tan α = " + fmtL(zmax)); }
       if (st.kind === "gauss") { mark(ctx, T, R, mapX(R, Math.min(zR, 4), zs[0], 4), T.acc, "Rayleigh range " + fmtL(zR)); }
       if (st.kind === "airy") { const x0 = st.x0 / 100, pts = zs.map(z => -1.02 * x0 + z * z / (4 * K0 * K0 * x0 ** 3)); plotLines(ctx, R, zs, [{ y: pts, c: "#fff", w: 1.2, dash: [4, 4] }], zs[0], 4, -X, X); }
-      readout.innerHTML = st.kind === "bessel" ? `Core radius (first zero) 2.405/(k sin α) = <b>${fmtLen(core)}</b>, kept up to z_max = a/tan α = <b>${fmtL(zmax)}</b>. A Gaussian beam with the same waist would spread after only ${fmtL(zR)}.`
+      readout.innerHTML = st.kind === "bessel" ? `Core radius (first zero) 2.405/(k sin α) = <b>${fmtLen(core)}</b>, kept up to z_max = a/tan α = <b>${fmtL(zmax)}</b> (the core's brightness is not constant along the way: it peaks near z_max/2). A Gaussian beam with the same waist spreads after only ${fmtL(zR)}.`
         : st.kind === "gauss" ? `Waist ${fmtLen(core)} (equal to the Bessel core). Rayleigh range πw₀²/λ = <b>${fmtL(zR)}</b>: beyond it the beam widens linearly with z.`
           : `The main lobe follows x = −1.02x₀ + z²/(4k²x₀³) (dashed): at 4 m it has moved ${fmtLen(16 / (4 * K0 * K0 * (st.x0 / 100) ** 3))} sideways without any steering. Smaller x₀ bends faster but the beam is narrower and decays sooner.`;
     }
@@ -203,7 +203,7 @@
       legend(ctx, T, R3.x + 90, R3.y + 14, [[T.E, "computed", "line"], [T.H, "J₀²(k sin α r)", "line"]]);
       const core = 2.405 / kr, zR = Math.PI * core * core / LAM;
       readout.innerHTML = `Core radius 2.405/(k sin α) = <b>${fmtLen(core)}</b>; non-diffracting range a/tan α = <b>${fmtL(zmax)}</b>, ${fmt(zmax / zR)} times the Rayleigh range of a Gaussian with that waist (${fmtL(zR)}). ` +
-        `The price: every ring of the J₀ pattern carries about as much power as the core, so only a small fraction of the transmitted power is in the core at any z. Larger α: narrower core, shorter range. Larger aperture: longer range.`;
+        `The core keeps its width, but its brightness rises and falls along z (top right): with an aperture only ${fmt(st.a / LAM)} wavelengths in radius, diffraction from the edge turns the geometric "grows up to z_max" into a hump that peaks near z_max/2. And every ring of the J₀ pattern carries about as much power as the core, so only a small fraction of the transmitted power is in the core. Larger α: narrower core, shorter range. Larger aperture: longer range.`;
     }
     draw(); onTheme(draw);
   }
@@ -310,9 +310,9 @@
       title(ctx, T, st.kind === "airy" ? "Peak intensity vs z" : "On-axis intensity vs z", R3.x - 10, R3.y - 8);
       axes(ctx, T, R3, z0, zmax, -20, 1, "z (m)", "dB", { nx: 3 });
       plotLines(ctx, R3, zs, [{ y: along.map(v => dB10(v / am)), c: T.acc, w: 2 }], z0, zmax, -20, 1);
-            const i3 = along.map(v => dB10(v / am)); let span = zs.filter((_, i) => i3[i] > -3); span = span.length ? span[span.length - 1] - span[0] : 0;
-      readout.innerHTML = (st.kind === "focus" ? `Spherical phase: one bright spot at F = ${fmtL(st.F)}; its 3-dB depth here is <b>${fmtL(span)}</b>. Push F beyond about D²/(10λ) ≈ ${fmtL(D * D / (10 * lam))} and the focus dissolves into the far field.`
-        : st.kind === "bessel" ? `Conical phase: the two halves of the array tilt their beams toward the axis by α, creating a line focus that is <b>${fmtL(span)}</b> long within 3 dB (geometric limit (D/2)/tan α = ${fmtL((D / 2) / Math.tan(al))}), instead of a single spot. In two dimensions (a planar array with a radial phase) this becomes a true J₀ Bessel beam.`
+            const i3 = along.map(v => dB10(v / am)), ipk = i3.indexOf(Math.max(...i3)); let lo = ipk, hi = ipk; while (lo > 0 && i3[lo - 1] > -6) lo--; while (hi < i3.length - 1 && i3[hi + 1] > -6) hi++; const span = zs[hi] - zs[lo];
+      readout.innerHTML = (st.kind === "focus" ? `Spherical phase: one bright spot at F = ${fmtL(st.F)}; on the axis it stays within 6 dB of its peak over <b>${fmtL(span)}</b>. Push F beyond about D²/(10λ) ≈ ${fmtL(D * D / (10 * lam))} and the focus dissolves into the far field.`
+        : st.kind === "bessel" ? `Conical phase: the two halves of the array tilt their beams toward the axis by α, creating a ridge along the axis instead of a single spot: on the axis the field stays within 6 dB of its peak over <b>${fmtL(span)}</b> (geometric limit of the overlap (D/2)/tan α = ${fmtL((D / 2) / Math.tan(al))}). A line array spreads its energy in the third dimension, so the ridge fades gradually rather than holding a constant level. In two dimensions (a planar array with a radial phase) this becomes a true J₀ Bessel beam.`
           : st.kind === "airy" ? `Cubic phase: the main lobe curves (dashed white: where the field peaks), so the beam can reach a receiver that is not on the straight line from the array: the idea behind curving mmWave and THz links around obstacles.`
             : `Uniform phase: a broadside beam whose radiating near field ends around the Rayleigh distance 2D²/λ = ${fmtL(2 * D * D / lam)}.`) + ` Aperture D = ${fmtLen(D)}.`;
     }
@@ -348,7 +348,7 @@
     const s3 = sl("Observation distance", 0.1, 5, 0.05, st.d, v => fmtL(v), v => { st.d = v; upd(); });
     const { ctx, readout } = setup(root, W0, H0, [s0.row, s1.row, s2.row, s3.row],
       "A uniform circular array at 28 GHz feeds element n with phase 2πℓn/N, so the phase winds ℓ times around the ring. The field on a plane facing the array (exact spherical-wave sum): left, intensity (dB); right, phase as colour (brightness follows amplitude). For ℓ ≠ 0 the phase spirals ℓ times around a dark centre.");
-    const R1 = { x: 40, y: 40, w: 320, h: 320 }, R2 = { x: 420, y: 40, w: 320, h: 320 }, upd = throttled(draw);
+    const R1 = { x: 58, y: 40, w: 310, h: 310 }, R2 = { x: 428, y: 40, w: 310, h: 310 }, upd = throttled(draw);
     function draw() {
       const T = theme(), N = st.N, tx = uca(N, st.a, 0), n = 120, W = Math.max(1.4 * st.a, 0.25 * st.d + st.a), amp = new Float64Array(n * n), ph = new Float64Array(n * n);
       for (let iy = 0; iy < n; iy++) for (let ix = 0; ix < n; ix++) {

@@ -39,6 +39,8 @@ card to reveal the verdict.
     in two dimensions, the square of the per-dimension count kab/d. OAM modes span the azimuthal part; radial modes (and
     polarisation) the rest. No choice of mode set can exceed this count.
 
+**Related:** [MIMO Radar and the Virtual Array](../sensing/mimo-radar.md)
+
 ## Further reading
 
 - O. Edfors and A. J. Johansson, "Is orbital angular momentum (OAM) based radio communication an unexploited area?," *IEEE Trans. Antennas Propag.*, vol. 60, no. 2, 2012.

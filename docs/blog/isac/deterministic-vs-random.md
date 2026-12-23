@@ -72,6 +72,8 @@ low.
     transform spreads $(\kappa-1)/N$ of each target's power uniformly over all N bins. Averaging M independent symbols divides it
     by M. With the reciprocal filter the noise becomes $W_k/X_k$, of variance $\sigma^2\,\mathbb E[1/|X_k|^2]$.
 
+**Related:** [Pulse Compression and the Matched Filter](../sensing/pulse-compression.md) · [Phase-Coded Waveforms](../sensing/phase-coded-waveforms.md)
+
 ## Further reading
 
 - Y. Xiong, F. Liu, Y. Cui, W. Yuan, T. X. Han and G. Caire, "On the fundamental tradeoff of integrated sensing and communications under Gaussian channels," *IEEE Trans. Inf. Theory*, vol. 69, no. 9, 2023.

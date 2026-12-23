@@ -61,6 +61,8 @@ same angle but different distances can also have small ρ, which is why distance
     $P_k / [(\mathbf H^H\mathbf H)^{-1}]_{kk}$, and $1/[(\mathbf H^H\mathbf H)^{-1}]_{kk}$ is the squared distance from $\mathbf h_k$
     to the subspace spanned by the other users' channels.
 
+**Related:** [One Beam, Two Jobs: Pointing at Users, Illuminating Targets](../isac/isac-beamforming.md)
+
 ## Further reading
 
 - C. B. Peel, B. M. Hochwald and A. L. Swindlehurst, "A vector-perturbation technique for near-capacity multiantenna multiuser communication, Part I: channel inversion and regularization," *IEEE Trans. Commun.*, vol. 53, no. 1, 2005.

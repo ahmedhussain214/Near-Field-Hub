@@ -4132,7 +4132,7 @@
       axes(ctx, T, R2, 0, 40, 0, eTop, "transmit power (dBm)", "Mbit per joule");
       plotLines(ctx, R2, dbms, [{ y: ee, c: T.acc, w: 2.2 }], 0, 40, 0, eTop);
       mark(ctx, T, R2, mapX(R2, dbms[ib], 0, 40), T.H, "best: " + dbms[ib].toFixed(1) + " dBm", 0);
-      mark(ctx, T, R2, mapX(R2, st.pdbm, 0, 40), T.amber, "now", 1, [2, 3]);
+      mark(ctx, T, R2, mapX(R2, st.pdbm, 0, 40), T.amber, Math.abs(st.pdbm - dbms[ib]) > 4 ? "now" : "", 1, [2, 3]);
       const rowsH = Object.entries(pick).map(([nm, [x, y]]) => `<tr><td>${nm}</td><td>${x.toFixed(2)}</td><td>${y.toFixed(2)}</td><td>${(x + y).toFixed(2)}</td><td>${Math.min(x, y).toFixed(2)}</td><td>${jain([x, y]).toFixed(3)}</td></tr>`).join("");
       const iNow = Math.round(st.pdbm * 3);
       readout.innerHTML = `<table><tr><th>operating point</th><th>R₁</th><th>R₂</th><th>sum</th><th>min</th><th>Jain index</th></tr>${rowsH}</table>` +
@@ -4355,6 +4355,7 @@
       axes(ctx, T, R1, 0, N, 0, top, "iteration", "sum rate (b/s/Hz)");
       plotLines(ctx, R1, its, [{ y: its.map(() => base.mrt), c: T.E, dash: [5, 4], w: 1.3 }, { y: its.map(() => base.zf), c: T.H, dash: [5, 4], w: 1.3 }, { y: its.map(() => base.rzf), c: T.acc, dash: [5, 4], w: 1.3 },
         { y: fromR.hist, c: T.amber, w: 2.4 }, { y: fromM.hist, c: T.violet, w: 2 }], 0, N, 0, top);
+      ctx.fillStyle = T.dark ? "rgba(14,17,22,.88)" : "rgba(255,255,255,.9)"; ctx.fillRect(R1.x + R1.w - 146, R1.y + R1.h - 93, 140, 82);
       legend(ctx, T, R1.x + R1.w - 140, R1.y + R1.h - 80, [[T.amber, "WMMSE from RZF", "line"], [T.violet, "WMMSE from MRT", "line"], [T.acc, "RZF", "line"], [T.H, "ZF", "line"], [T.E, "MRT", "line"]]);
       legend(ctx, T, R2.x + 12, R2.y + 16, [[T.amber, "WMMSE", "line"], [T.acc, "RZF", "line"], [T.H, "ZF", "line"], [T.E, "MRT", "line"]]);
       const snrs = [-10, -5, 0, 5, 10, 15, 20, 25, 30], cur = { mrt: [], zf: [], rzf: [], wm: [] };
@@ -4413,7 +4414,7 @@
       dens.forEach((d, b) => { const X = mapX(R1, b * xmax / nb, 0, xmax), Y = mapY(R1, Math.min(d, top), 0, top); ctx.fillRect(X, Y, R1.w / nb - 1, R1.y + R1.h - Y); });
       plotLines(ctx, R1, xs, [{ y: pdf, c: T.H, w: 2 }], 0, xmax, 0, top);
       mark(ctx, T, R1, mapX(R1, q1, 0, xmax), T.amber, "1 %: " + fmtDb(dB10(q1)), 0);
-      mark(ctx, T, R1, mapX(R1, 1, 0, xmax), T.muted, "mean", 1, [2, 3]);
+      mark(ctx, T, R1, mapX(R1, 1, 0, xmax), T.muted, "mean", 3, [2, 3]);
       // rate vs M: perfect CSI (ergodic, MC) and hardening (use-and-then-forget) bound
       const rp = [], rh = [], lm = MS.map(v => Math.log2(v));
       MS.forEach((Mm, i) => { const rr = rng(77 + i); let s = 0; for (let b = 0; b < 1500; b++) { let g = 0; for (let m = 0; m < Mm; m++) g -= Math.log(rr()); s += lg2(rho * g * g / Mm); } rp.push(s / 1500); rh.push(lg2(rho * Mm / (rho + 1))); });

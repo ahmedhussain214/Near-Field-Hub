@@ -90,6 +90,8 @@ Things to try:
     For correlated channels $\mathrm{Var}[g]$ grows with $\mathrm{tr}(\mathbf R^2)/\mathrm{tr}(\mathbf R)$, and the bound
     loosens, which is the [hardening measure](channel-hardening.md) at work.
 
+**Related:** [Spectral Efficiency and Power Scaling Laws](massive-mimo-scaling.md)
+
 ## Further reading
 
 - B. M. Hochwald, T. L. Marzetta and V. Tarokh, "Multiple-antenna channel hardening and its implications for rate feedback and scheduling," *IEEE Trans. Inf. Theory*, vol. 50, no. 9, 2004.

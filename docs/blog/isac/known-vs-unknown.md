@@ -52,6 +52,8 @@ Things to try (32 subcarriers, 0 dB):
     a decreasing function of $p_k$, so each $p_k$ follows by bisection and λ by a second bisection on the power budget. For
     w = 1 or 0 this reduces to classic water-filling $p_k = (1/\lambda - 1/a_k)^+$.
 
+**Related:** [Power Allocation on Top of Zero Forcing](../communication/zf-power-allocation.md)
+
 ## Further reading
 
 - M. R. Bell, "Information theory and radar waveform design," *IEEE Trans. Inf. Theory*, vol. 39, no. 5, 1993.

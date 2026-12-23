@@ -51,6 +51,8 @@ derived for any pair of volumes. OAM is one way to excite those degrees of freed
     are the DFT of its first row, $\lambda_\ell = \sum_n h_{0n}e^{i2\pi\ell n/N}$. Expanding $r \approx d + (a^2+b^2)/2d - (ab/d)\cos\varphi$
     and summing over the ring gives $\lambda_\ell \approx N\frac{e^{-ik(d + (a^2+b^2)/2d)}}{4\pi d}\,i^{\ell}J_\ell(kab/d)$.
 
+**Related:** [The EBRD: Where Beamfocusing Ends](../communication/ebrd.md)
+
 ## Further reading
 
 - O. Edfors and A. J. Johansson, "Is orbital angular momentum (OAM) based radio communication an unexploited area?," *IEEE Trans. Antennas Propag.*, vol. 60, no. 2, 2012.

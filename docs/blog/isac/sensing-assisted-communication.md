@@ -51,6 +51,8 @@ Other ways sensing helps: **blockage prediction** (seeing a truck about to cut t
     training every $T_{\rm tr}$ fails when $T_{\rm tr}$ exceeds this, while echo-based tracking updates every frame (10 ms) with a
     one-frame prediction; an extended Kalman filter on the echo's delay, Doppler and angle removes most of the lag.
 
+**Related:** [Angle Estimation with Arrays](../sensing/angle-estimation.md)
+
 ## Further reading
 
 - F. Liu, W. Yuan, C. Masouros and J. Yuan, "Radar-assisted predictive beamforming for vehicular links: communication served by sensing," *IEEE Trans. Wireless Commun.*, vol. 19, no. 11, 2020.

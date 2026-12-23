@@ -49,6 +49,8 @@ short-range links (backhaul, fronthaul, chip-to-chip, data-centre links) and una
     detection is the SVD. A lateral offset breaks the dependence of $r_{mn}$ on $m - n$ alone, $\mathbf H$ is no longer circulant,
     and $\mathbf F^H\mathbf H\mathbf F$ acquires off-diagonal terms that OAM's per-mode detection treats as interference.
 
+**Related:** [MIMO: The SVD and Water-Filling](../communication/mimo-svd-waterfilling.md)
+
 ## Further reading
 
 - O. Edfors and A. J. Johansson, "Is orbital angular momentum (OAM) based radio communication an unexploited area?," *IEEE Trans. Antennas Propag.*, vol. 60, no. 2, 2012.

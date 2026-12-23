@@ -23,7 +23,7 @@ A phased array can impose any phase profile across its aperture. In the radiativ
 | Profile across the array | Beam | Shape in the near field |
 |---|---|---|
 | spherical, $k\sqrt{x^2 + F^2}$ | focused | a bright **spot** at distance F |
-| linear in $|x|$ (conical), $k\sin\alpha\,|x|$ | Bessel-like | a **line focus** along the axis, length ≈ (D/2)/tan α |
+| linear in $|x|$ (conical), $k\sin\alpha\,|x|$ | Bessel-like | a narrow **ridge** along the axis, out to ≈ (D/2)/tan α |
 | cubic, $c\,(2x/D)^3$ | Airy-like | a **curved** main lobe |
 | uniform | plane wave | a broadside beam |
 
@@ -31,11 +31,12 @@ A phased array can impose any phase profile across its aperture. In the radiativ
 
 Things to try (128 elements at 28 GHz, D = 68.5 cm):
 
-- **Spherical, F = 2 m.** A spot with a 58 cm 3-dB depth. Push F past about D²/(10λ) ≈ 4.4 m and the spot dissolves: this is
+- **Spherical, F = 2 m.** A spot that stays within 6 dB of its peak over about 84 cm of axis. Push F past about D²/(10λ) ≈ 4.4 m and the spot dissolves: this is
   the end of [beam focusing](../communication/ebrd.md).
-- **Conical, α = 8°.** The two halves of the array cross their beams on the axis: the on-axis intensity stays within a few dB
-  over a much longer stretch than the focus, with fringes from the 1-D geometry. A planar array with a radial phase gives the
-  true J₀ Bessel beam.
+- **Conical, α = 8°.** The two halves of the array cross their beams on the axis and a narrow **ridge** runs out to about
+  (D/2)/tan α ≈ 2.4 m, much longer than the focal spot. Its level is not constant, though: on the axis it falls by about
+  15 dB over that stretch (only 50 cm within 6 dB), because a line array leaks energy into the third dimension. Only a
+  planar array with a radial phase gives the true J₀ Bessel beam with a steady core.
 - **Cubic, 60 rad at the edge.** The peak (dashed white) curves away from the axis: an Airy-like beam.
 - **256 elements.** Everything scales with the aperture: longer line foci, sharper spots, stronger bending.
 
@@ -54,6 +55,8 @@ All three exist only inside the radiative near field; far away, every phase prof
     $(x,z)$. A spherical φ sends every ray to one point; a conical φ sends each half's rays at ±α, which cross on the axis over
     $z \le (D/2)/\tan\alpha$; a cubic φ has a linearly varying gradient, so neighbouring rays cross on a curved caustic: the
     Airy lobe.
+
+**Related:** [Near-Field Beam Training with a Far-Field Sweep (CI-DFT)](../communication/near-field-beam-training.md)
 
 ## Further reading
 
