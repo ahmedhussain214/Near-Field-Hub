@@ -37,6 +37,8 @@ Things to try:
   never happens.
 - **M = 256**: the bars sit on the mean line, and the histogram is a narrow peak.
 
+A worked example with numbers, fade margins and rates is in [Channel Hardening by Numbers](channel-hardening-numbers.md).
+
 ## 2. What hardening buys
 
 - **No small-scale fading margin.** The link budget can use the mean gain.

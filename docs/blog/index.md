@@ -126,6 +126,13 @@ one another, but each post states what it assumes, so you can also jump straight
 | [Nulling a Near-Field Jammer (PINNS-Net)](communication/jammer-nulling.md) | Communication | <span class="nf-status ready">published</span> |
 | [Wideband Hybrid Arrays: Beam Split and How Many RF Chains](communication/wideband.md) | Communication | <span class="nf-status ready">published</span> |
 | [Visibility Regions: When Users See Only Part of the Array](communication/visibility-regions.md) | Communication | <span class="nf-status ready">published</span> |
+| [Precoding in a 2×2 Toy: Reading the Effective Channel](communication/precoding-toy.md) | Communication | <span class="nf-status ready">published</span> |
+| [The Price of Nulls: MRT, ZF and RZF as Users Get Closer](communication/price-of-nulls.md) | Communication | <span class="nf-status ready">published</span> |
+| [Precoding Metrics: Sum Rate, Fairness and Energy Efficiency](communication/precoding-metrics.md) | Communication | <span class="nf-status ready">published</span> |
+| [Power Allocation on Top of Zero Forcing](communication/zf-power-allocation.md) | Communication | <span class="nf-status ready">published</span> |
+| [Meeting SINR Targets with Minimum Power](communication/sinr-targets.md) | Communication | <span class="nf-status ready">published</span> |
+| [WMMSE: Maximising the Sum Rate by Iteration](communication/wmmse.md) | Communication | <span class="nf-status ready">published</span> |
+| [Channel Hardening by Numbers](communication/channel-hardening-numbers.md) | Communication | <span class="nf-status ready">published</span> |
 | [What a Radar Measures](sensing/radar-introduction.md) | Sensing | <span class="nf-status ready">published</span> |
 | [The Radar Chain, End to End](sensing/radar-block-diagram.md) | Sensing | <span class="nf-status ready">published</span> |
 | [The Radar Range Equation](sensing/radar-range-equation.md) | Sensing | <span class="nf-status ready">published</span> |

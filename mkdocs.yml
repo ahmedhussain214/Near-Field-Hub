@@ -179,6 +179,13 @@ nav:
           - "Nulling a Near-Field Jammer (PINNS-Net)": blog/communication/jammer-nulling.md
           - "Wideband Hybrid Arrays: Beam Split and How Many RF Chains": blog/communication/wideband.md
           - "Visibility Regions: When Users See Only Part of the Array": blog/communication/visibility-regions.md
+          - "Precoding in a 2×2 Toy: Reading the Effective Channel": blog/communication/precoding-toy.md
+          - "The Price of Nulls: MRT, ZF and RZF as Users Get Closer": blog/communication/price-of-nulls.md
+          - "Precoding Metrics: Sum Rate, Fairness and Energy Efficiency": blog/communication/precoding-metrics.md
+          - "Power Allocation on Top of Zero Forcing": blog/communication/zf-power-allocation.md
+          - "Meeting SINR Targets with Minimum Power": blog/communication/sinr-targets.md
+          - "WMMSE: Maximising the Sum Rate by Iteration": blog/communication/wmmse.md
+          - "Channel Hardening by Numbers": blog/communication/channel-hardening-numbers.md
       - Sensing:
           - blog/sensing/index.md
           - "What a Radar Measures": blog/sensing/radar-introduction.md

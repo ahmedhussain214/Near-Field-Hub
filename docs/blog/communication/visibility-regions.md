@@ -79,4 +79,4 @@ channel. Detecting VRs and locating users in angle and range go together, which 
 
 ---
 
-:octicons-arrow-left-24: [Wideband Hybrid Arrays: Beam Split and How Many RF Chains](wideband.md)
+:octicons-arrow-left-24: [Wideband Hybrid Arrays: Beam Split and How Many RF Chains](wideband.md) &nbsp;·&nbsp; [Precoding in a 2×2 Toy: Reading the Effective Channel](precoding-toy.md) :octicons-arrow-right-24:

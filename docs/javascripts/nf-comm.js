@@ -3876,6 +3876,562 @@
     upd(); onTheme(upd);
   }
 
+  // ------------------------------------------------------------------ Part 7 helpers: small real-valued precoding toys
+  function rinv(A, n) {                // Gauss-Jordan inverse of a real n x n matrix (row-major); null if singular
+    const m = 2 * n, a = new Float64Array(n * m);
+    for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) a[i * m + j] = A[i * n + j]; a[i * m + n + i] = 1; }
+    for (let c = 0; c < n; c++) {
+      let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(a[r * m + c]) > Math.abs(a[p * m + c])) p = r;
+      if (Math.abs(a[p * m + c]) < 1e-12) return null;
+      if (p !== c) for (let j = 0; j < m; j++) { const t = a[c * m + j]; a[c * m + j] = a[p * m + j]; a[p * m + j] = t; }
+      const d = a[c * m + c]; for (let j = 0; j < m; j++) a[c * m + j] /= d;
+      for (let r = 0; r < n; r++) if (r !== c) { const f = a[r * m + c]; if (f) for (let j = 0; j < m; j++) a[r * m + j] -= f * a[c * m + j]; }
+    }
+    const R = new Float64Array(n * n);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) R[i * n + j] = a[i * m + n + j];
+    return R;
+  }
+  // real precoder for channels hs = [h_1 .. h_K] (each an M-vector); returns K beams with total squared norm 1
+  function rPrecoder(hs, type, P) {
+    const K = hs.length, M = hs[0].length;
+    let W;
+    if (type === "none") W = hs.map((h, k) => Array.from({ length: M }, (_, m) => (m === k ? 1 : 0)));
+    else if (type === "mrt") W = hs.map(h => h.slice());
+    else {
+      const G = new Float64Array(K * K);
+      for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) G[i * K + j] = hs[i].reduce((s, v, m) => s + v * hs[j][m], 0) + (type === "rzf" && i === j ? K / P : 0);
+      const Gi = rinv(G, K);
+      if (!Gi) return null;
+      W = hs.map((_, k) => Array.from({ length: M }, (_, m) => hs.reduce((s, h, i) => s + h[m] * Gi[i * K + k], 0)));
+    }
+    let f = 0; W.forEach(w => w.forEach(v => { f += v * v; })); f = 1 / Math.sqrt(f || 1);
+    return W.map(w => w.map(v => v * f));
+  }
+  const rdot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  // effective channel E[k][j] = h_k . w_j and per-user signal, interference and SINR (noise power 1, total power P)
+  function rEval(hs, W, P) {
+    const E = hs.map(h => W.map(w => rdot(h, w)));
+    return E.map((row, k) => { const s = P * row[k] * row[k], i = P * row.reduce((a, v, j) => a + (j === k ? 0 : v * v), 0); return { s, i, sinr: s / (i + 1), E: row }; });
+  }
+  const lg2 = x => Math.log2(1 + x);
+  const dB10 = x => 10 * Math.log10(Math.max(x, 1e-30));
+  const fmtDb = x => (isFinite(x) ? (x >= 0 ? "+" : "") + x.toFixed(1) : "−∞") + " dB";
+  const PNAMES = { none: "no precoding", mrt: "MRT", zf: "ZF", rzf: "RZF" };
+  // a 2-D "plane" panel: world square [-L, L]^2 drawn into R
+  function plane(ctx, T, R, L) {
+    const sx = x => R.x + (x + L) / (2 * L) * R.w, sy = y => R.y + R.h - (y + L) / (2 * L) * R.h;
+    ctx.strokeStyle = T.border; ctx.lineWidth = 1; ctx.strokeRect(R.x, R.y, R.w, R.h);
+    ctx.strokeStyle = T.grid; ctx.beginPath(); ctx.moveTo(sx(-L), sy(0)); ctx.lineTo(sx(L), sy(0)); ctx.moveTo(sx(0), sy(-L)); ctx.lineTo(sx(0), sy(L)); ctx.stroke();
+    ctx.beginPath(); ctx.arc(sx(0), sy(0), R.w / (2 * L), 0, 2 * Math.PI); ctx.stroke();
+    label(ctx, T, "antenna 1 →", R.x + R.w - 4, sy(0) - 5, "right", T.muted);
+    ctx.save(); ctx.translate(sx(0) - 5, R.y + 4); ctx.rotate(-Math.PI / 2); label(ctx, T, "← antenna 2", 0, 0, "right", T.muted); ctx.restore();
+    return { sx, sy };
+  }
+  function vec(ctx, T, p, v, color, text, dash, lw) {
+    const x0 = p.sx(0), y0 = p.sy(0), x1 = p.sx(v[0]), y1 = p.sy(v[1]);
+    ctx.save(); ctx.setLineDash(dash || []); arrow(ctx, x0, y0, x1, y1, color, lw || 2.2); ctx.restore();
+    if (text) { const a = Math.atan2(y1 - y0, x1 - x0); label(ctx, T, text, x1 + 12 * Math.cos(a), y1 + 12 * Math.sin(a) + 4, "center", color, "600 11px Inter, sans-serif"); }
+  }
+
+  // ================================================================== C52. precoding in a 2x2 toy: the effective channel H^T W
+  function toyDemo(root) {
+    const W0 = 760, H0 = 420;
+    const st = { h: [[1, 0.5], [0.3, 1]], pre: "zf", snr: 10, drag: -1 };
+    const p0 = selectCtrl("Precoder", [["zf", "zero forcing (ZF)"], ["mrt", "maximum ratio (MRT)"], ["rzf", "regularised ZF (RZF)"], ["none", "no precoding"]], v => { st.pre = v; upd(); });
+    const s0 = sl("Total transmit SNR P/σ²", -10, 30, 1, st.snr, v => v + " dB", v => { st.snr = v; upd(); });
+    const rs = button("Reset channels", () => { st.h = [[1, 0.5], [0.3, 1]]; upd(); });
+    const { canvas, ctx, readout } = setup(root, W0, H0, [p0.row, s0.row, rs],
+      "Two base-station antennas, two single-antenna users. Left: each user's channel h_k is a point in the plane of the two antenna weights (drag the arrow tips). The dashed arrows are the precoding vectors w_1 and w_2 the base station uses to send the two data streams. Right, top: the effective channel E = HᵀW, row = who listens, column = whose data. Right, bottom: what each user receives.");
+    canvas.classList.add("nf-click"); canvas.style.touchAction = "none";
+    const R0 = { x: 20, y: 34, w: 350, h: 350 }, L = 1.6, pt = pointer(canvas, W0, H0);
+    const upd = throttled(draw);
+    const toW = ([X, Y]) => [(X - R0.x) / R0.w * 2 * L - L, (R0.y + R0.h - Y) / R0.h * 2 * L - L];
+    canvas.addEventListener("pointerdown", ev => {
+      const [X, Y] = pt(ev), w = toW([X, Y]); let best = 0.25;
+      st.h.forEach((h, k) => { const d = Math.hypot(h[0] - w[0], h[1] - w[1]); if (d < best) { best = d; st.drag = k; } });
+      if (st.drag >= 0) canvas.setPointerCapture(ev.pointerId);
+    });
+    canvas.addEventListener("pointermove", ev => {
+      if (st.drag < 0) return; const w = toW(pt(ev)).map(v => Math.max(-1.5, Math.min(1.5, v)));
+      if (Math.hypot(w[0], w[1]) < 0.1) return; st.h[st.drag] = w; upd();
+    });
+    const stop = () => { st.drag = -1; };
+    canvas.addEventListener("pointerup", stop); canvas.addEventListener("pointercancel", stop);
+    function draw() {
+      const T = theme(), P = Math.pow(10, st.snr / 10), hs = st.h, cols = [T.E, T.H];
+      frame(ctx, T, W0, H0);
+      title(ctx, T, "Channels h_k (solid) and beams w_k (dashed, ×√2)", R0.x, 22);
+      const p = plane(ctx, T, R0, L), Wt = rPrecoder(hs, st.pre, P);
+      if (!Wt) { label(ctx, T, "H is singular: the two users are on the same line", R0.x + R0.w / 2, R0.y + 20, "center", T.amber); }
+      if (Wt && (st.pre === "zf" || st.pre === "rzf")) {   // ZF null lines: w_1 lies on the line orthogonal to h_2
+        ctx.save(); ctx.beginPath(); ctx.rect(R0.x, R0.y, R0.w, R0.h); ctx.clip();
+        hs.forEach((h, k) => {
+          const o = [-h[1], h[0]], n = Math.hypot(o[0], o[1]), c = cols[1 - k];
+          ctx.save(); ctx.strokeStyle = c; ctx.globalAlpha = 0.35; ctx.setLineDash([2, 4]); ctx.lineWidth = 1.2; ctx.beginPath();
+          ctx.moveTo(p.sx(-2 * o[0] / n), p.sy(-2 * o[1] / n)); ctx.lineTo(p.sx(2 * o[0] / n), p.sy(2 * o[1] / n)); ctx.stroke(); ctx.restore();
+        });
+        ctx.restore();
+        label(ctx, T, "dotted: directions a user cannot hear (ZF puts the other beam there)", R0.x + 6, R0.y + R0.h - 8, "left", T.muted);
+      }
+      hs.forEach((h, k) => vec(ctx, T, p, h, cols[k], "h" + (k + 1)));
+      if (Wt) Wt.forEach((w, k) => vec(ctx, T, p, w.map(v => v * Math.SQRT2), cols[k], "w" + (k + 1), [6, 4], 1.8));
+      // effective channel matrix
+      const ev = Wt ? rEval(hs, Wt, P) : null, X0 = 420, Y0 = 52, cw = 96, ch = 44;
+      title(ctx, T, "Effective channel E = HᵀW  (entry, and power P·E² in dB)", X0, 22);
+      label(ctx, T, "data 1 (w1)", X0 + 70 + cw / 2, Y0 - 6, "center", T.E); label(ctx, T, "data 2 (w2)", X0 + 70 + cw * 1.5 + 8, Y0 - 6, "center", T.H);
+      for (let k = 0; k < 2; k++) {
+        label(ctx, T, "user " + (k + 1) + " hears", X0, Y0 + ch * k + ch / 2 + 8 * k + 4, "left", cols[k], "600 10.5px Inter, sans-serif");
+        for (let j = 0; j < 2; j++) {
+          const x = X0 + 70 + j * (cw + 8), y = Y0 + k * (ch + 8), v = ev ? ev[k].E[j] : NaN, own = j === k;
+          roundRect(ctx, x, y, cw, ch, 6); ctx.fillStyle = own ? (T.dark ? "rgba(61,214,198,.18)" : "rgba(15,157,148,.12)") : (Math.abs(v) < 1e-6 ? T.panel : (T.dark ? "rgba(255,123,138,.20)" : "rgba(194,24,91,.10)")); ctx.fill();
+          ctx.strokeStyle = T.border; ctx.stroke();
+          label(ctx, T, isFinite(v) ? (Math.abs(v) < 5e-4 ? "0" : v.toFixed(3)) : "–", x + cw / 2, y + 19, "center", T.fg, "600 13px Inter, sans-serif");
+          label(ctx, T, (own ? "signal " : "leak ") + (isFinite(v) ? (Math.abs(v) < 5e-4 ? "−∞ dB" : fmtDb(dB10(P * v * v))) : ""), x + cw / 2, y + 35, "center", T.muted, "10px Inter, sans-serif");
+        }
+      }
+      // received power bars, dB relative to the noise
+      const R2 = { x: 470, y: 200, w: 260, h: 150 }, y0 = -20, y1 = 30;
+      title(ctx, T, "What each user receives (relative to noise)", X0, 186);
+      axes(ctx, T, R2, 0, 1, y0, y1, "", "dB", { nx: 1, fx: () => "", fy: v => +v.toFixed(0), ylOff: 30 });
+      hline(ctx, R2, mapY(R2, 0, y0, y1), T.muted, [3, 3]); label(ctx, T, "noise", R2.x + R2.w - 4, mapY(R2, 0, y0, y1) - 4, "right", T.muted);
+      if (ev) ev.forEach((u, k) => {
+        const bw = 34, xs = R2.x + 30 + k * 130;
+        [[u.s, cols[k], "signal"], [u.i, T.amber, "interf."]].forEach(([v, c, nm], q) => {
+          const db = Math.max(y0, dB10(v)), Y = mapY(R2, db, y0, y1), x = xs + q * (bw + 8);
+          ctx.fillStyle = c; ctx.globalAlpha = q ? 0.75 : 0.9; ctx.fillRect(x, Y, bw, R2.y + R2.h - Y); ctx.globalAlpha = 1;
+          label(ctx, T, v < 1e-9 ? "0" : fmt(dB10(v)), x + bw / 2, Y - 4, "center", T.fg, "10px Inter, sans-serif");
+          label(ctx, T, nm, x + bw / 2, R2.y + R2.h + 13, "center", T.muted, "10px Inter, sans-serif");
+        });
+        label(ctx, T, "user " + (k + 1) + ": SINR " + fmtDb(dB10(u.sinr)), xs + 38, R2.y + R2.h + 29, "center", cols[k], "600 10.5px Inter, sans-serif");
+        label(ctx, T, lg2(u.sinr).toFixed(2) + " b/s/Hz", xs + 38, R2.y + R2.h + 42, "center", cols[k], "10.5px Inter, sans-serif");
+      });
+      // comparison of all precoders
+      const rows = ["none", "mrt", "zf", "rzf"].map(t => {
+        const Wq = rPrecoder(hs, t, P); if (!Wq) return `<tr><td>${PNAMES[t]}</td><td colspan=3>singular</td></tr>`;
+        const e = rEval(hs, Wq, P), r = e.map(u => lg2(u.sinr));
+        const b = t === st.pre ? ["<b>", "</b>"] : ["", ""];
+        return `<tr><td>${b[0]}${PNAMES[t]}${b[1]}</td><td>${fmtDb(dB10(e[0].sinr))}</td><td>${fmtDb(dB10(e[1].sinr))}</td><td>${b[0]}${(r[0] + r[1]).toFixed(2)}${b[1]} b/s/Hz</td></tr>`;
+      }).join("");
+      const ang = Math.acos(Math.max(-1, Math.min(1, rdot(hs[0], hs[1]) / Math.hypot(...hs[0]) / Math.hypot(...hs[1])))) * 180 / Math.PI;
+      readout.innerHTML = `h₁ = (${hs[0].map(v => v.toFixed(2)).join(", ")}), h₂ = (${hs[1].map(v => v.toFixed(2)).join(", ")}), angle between them <b>${ang.toFixed(1)}°</b>. ` +
+        `<table><tr><th>precoder</th><th>SINR user 1</th><th>SINR user 2</th><th>sum rate</th></tr>${rows}</table>`;
+    }
+    draw(); onTheme(draw);
+  }
+
+  // ================================================================== C53. the price of nulls: two users with correlated channels
+  function nullsDemo(root) {
+    const W0 = 760, H0 = 400;
+    const st = { psi: 45, snr: 10 };
+    const s0 = sl("Angle between the two channels ψ", 2, 90, 1, st.psi, v => v + "°", v => { st.psi = v; upd(); });
+    const s1 = sl("Total transmit SNR P/σ²", -10, 30, 1, st.snr, v => v + " dB", v => { st.snr = v; upd(); });
+    const { ctx, readout } = setup(root, W0, H0, [s0.row, s1.row],
+      "Two equal-strength users whose channels make an angle ψ (correlation ρ = cos ψ). Left: sum rate versus ψ at the chosen SNR. Right: sum rate versus SNR at the chosen ψ. Grey: the interference-free bound, each user alone with half the power.");
+    const R1 = { x: 60, y: 40, w: 300, h: 300 }, R2 = { x: 440, y: 40, w: 300, h: 300 }, upd = throttled(draw);
+    const chan = psi => { const a = psi * Math.PI / 360; return [[Math.cos(a), -Math.sin(a)], [Math.cos(a), Math.sin(a)]]; };
+    const sr = (psi, P, t) => { const hs = chan(psi), W = rPrecoder(hs, t, P); return W ? rEval(hs, W, P).reduce((s, u) => s + lg2(u.sinr), 0) : 0; };
+    function draw() {
+      const T = theme(), P = Math.pow(10, st.snr / 10), cs = { mrt: T.E, zf: T.H, rzf: T.acc };
+      frame(ctx, T, W0, H0);
+      const ps = Array.from({ length: 89 }, (_, i) => 2 + i), snrs = Array.from({ length: 81 }, (_, i) => -10 + i * 0.5);
+      const top = Math.max(1, 2 * lg2(Math.pow(10, 30 / 10) / 2) + 0.5), top1 = Math.ceil(2 * lg2(P / 2) + 1);
+      title(ctx, T, "Sum rate vs angle ψ  (SNR " + st.snr + " dB)", R1.x, 24);
+      axes(ctx, T, R1, 0, 90, 0, top1, "angle between channels ψ (deg)", "sum rate (b/s/Hz)");
+      plotLines(ctx, R1, ps, [{ y: ps.map(() => 2 * lg2(P / 2)), c: T.muted, dash: [5, 4], w: 1.4 }].concat(["mrt", "zf", "rzf"].map(t => ({ y: ps.map(p => sr(p, P, t)), c: cs[t], w: 2 }))), 0, 90, 0, top1);
+      mark(ctx, T, R1, mapX(R1, st.psi, 0, 90), T.amber, "ψ = " + st.psi + "°");
+      title(ctx, T, "Sum rate vs SNR  (ψ = " + st.psi + "°)", R2.x, 24);
+      axes(ctx, T, R2, -10, 30, 0, Math.ceil(top), "total SNR P/σ² (dB)", "");
+      plotLines(ctx, R2, snrs, [{ y: snrs.map(s => 2 * lg2(Math.pow(10, s / 10) / 2)), c: T.muted, dash: [5, 4], w: 1.4 }].concat(["mrt", "zf", "rzf"].map(t => ({ y: snrs.map(s => sr(st.psi, Math.pow(10, s / 10), t)), c: cs[t], w: 2 }))), -10, 30, 0, Math.ceil(top));
+      mark(ctx, T, R2, mapX(R2, st.snr, -10, 30), T.amber, st.snr + " dB");
+      legend(ctx, T, R2.x + 12, R2.y + 18, [[T.E, "MRT", "line"], [T.H, "ZF", "line"], [T.acc, "RZF", "line"], [T.muted, "no interference", "line"]]);
+      const rho = Math.cos(st.psi * Math.PI / 180), pen = -10 * Math.log10(1 - rho * rho);
+      const v = { mrt: sr(st.psi, P, "mrt"), zf: sr(st.psi, P, "zf"), rzf: sr(st.psi, P, "rzf") };
+      readout.innerHTML = `ρ = cos ψ = <b>${rho.toFixed(3)}</b>. ZF removes the interference but pays a power penalty of 1/(1 − ρ²) = <b>${pen.toFixed(1)} dB</b> per user. ` +
+        `MRT keeps the full beam gain but each user hears the other at ρ² = <b>${fmtDb(dB10(rho * rho))}</b> relative to its own signal, so its SINR can never exceed 1/ρ² = ${fmtDb(-dB10(rho * rho))}. ` +
+        `Sum rates: MRT <b>${v.mrt.toFixed(2)}</b>, ZF <b>${v.zf.toFixed(2)}</b>, RZF <b>${v.rzf.toFixed(2)}</b> b/s/Hz (bound ${(2 * lg2(P / 2)).toFixed(2)}).`;
+    }
+    draw(); onTheme(draw);
+  }
+
+  // ------------------------------------------------------------------ two-user rate region by brute force over real beams
+  // users h1, h2 in the plane; beams w_k = sqrt(p_k P)(cos a_k, sin a_k). Returns all points plus the Pareto boundary.
+  function rateRegion(h1, h2, P, na, nb) {
+    const A = Array.from({ length: na }, (_, i) => Math.PI * i / na), c = A.map(Math.cos), s = A.map(Math.sin), pts = [];
+    const g11 = A.map((_, i) => (h1[0] * c[i] + h1[1] * s[i]) ** 2), g21 = A.map((_, i) => (h2[0] * c[i] + h2[1] * s[i]) ** 2);
+    for (let q = 0; q <= nb; q++) {
+      const p1 = P * q / nb, p2 = P - p1;
+      for (let i = 0; i < na; i++) for (let j = 0; j < na; j++) {
+        const r1 = lg2(p1 * g11[i] / (p2 * g11[j] + 1)), r2 = lg2(p2 * g21[j] / (p1 * g21[i] + 1));
+        pts.push(r1, r2);
+      }
+    }
+    return pts;
+  }
+  function pareto(pts, nbin) {
+    let m1 = 0; for (let i = 0; i < pts.length; i += 2) m1 = Math.max(m1, pts[i]);
+    const best = new Float64Array(nbin + 1).fill(0);
+    for (let i = 0; i < pts.length; i += 2) { const b = Math.min(nbin, Math.floor(pts[i] / m1 * nbin)); if (pts[i + 1] > best[b]) best[b] = pts[i + 1]; }
+    for (let b = nbin - 1; b >= 0; b--) best[b] = Math.max(best[b], best[b + 1]);
+    return { m1, xs: Array.from({ length: nbin + 1 }, (_, b) => b / nbin * m1), ys: Array.from(best) };
+  }
+  const jain = r => { const s = r.reduce((a, b) => a + b, 0), q = r.reduce((a, b) => a + b * b, 0); return q > 0 ? s * s / (r.length * q) : 0; };
+  function zfWaterfill(g, P) {          // ZF gains g_k; returns powers maximising sum log2(1 + p g)
+    const K = g.length, idx = g.map((v, i) => i).sort((a, b) => g[b] - g[a]), p = new Array(K).fill(0);
+    for (let n = K; n >= 1; n--) {
+      const act = idx.slice(0, n), mu = (P + act.reduce((s, i) => s + 1 / g[i], 0)) / n;
+      if (mu > 1 / g[act[n - 1]]) { act.forEach(i => { p[i] = mu - 1 / g[i]; }); return { p, mu }; }
+    }
+    return { p, mu: 0 };
+  }
+  function zfGains(hs) {                 // g_k = 1 / [(HᵀH)^-1]_kk for real channels
+    const K = hs.length, G = new Float64Array(K * K);
+    for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) G[i * K + j] = rdot(hs[i], hs[j]);
+    const Gi = rinv(G, K); return Gi ? hs.map((_, k) => 1 / Gi[k * K + k]) : hs.map(() => 0);
+  }
+
+  // ================================================================== C54. precoding metrics on the two-user rate region
+  function metricsDemo(root) {
+    const W0 = 760, H0 = 420;
+    const st = { snr1: 10, pdbm: 30, psi: 50, g2: -6, pc: 2 };
+    const s0 = sl("SNR at 1 W transmit power", 0, 30, 1, st.snr1, v => v + " dB", v => { st.snr1 = v; upd(); });
+    const s1 = sl("Transmit power", 0, 40, 1, st.pdbm, v => v + " dBm (" + fmtW(Math.pow(10, (v - 30) / 10)) + ")", v => { st.pdbm = v; upd(); });
+    const s2 = sl("Angle between the users' channels", 5, 90, 1, st.psi, v => v + "°", v => { st.psi = v; upd(); });
+    const s3 = sl("User 2 channel gain (relative to user 1)", -20, 0, 1, st.g2, v => v + " dB", v => { st.g2 = v; upd(); });
+    const s4 = sl("Circuit power (always on)", 0.1, 20, 0.1, st.pc, v => fmt(v, "W"), v => { st.pc = v; upd(); });
+    const { ctx, readout } = setup(root, W0, H0, [s0.row, s1.row, s2.row, s3.row, s4.row],
+      "Left: every pair of rates the two users can get at the chosen power, over all beam directions and power splits (shaded), with its outer edge, the Pareto boundary. The marks are the points different metrics pick. Right: energy efficiency, bits per joule of total consumed power, versus transmit power (ZF with water-filling, 20 MHz, power amplifier efficiency 35 %).");
+    const R1 = { x: 60, y: 40, w: 300, h: 300 }, R2 = { x: 440, y: 40, w: 300, h: 300 }, upd = throttled(draw);
+    function fmtW(w) { return w >= 1 ? fmt(w, "W") : fmt(w * 1000, "mW"); }
+    function draw() {
+      const T = theme(), P = Math.pow(10, (st.snr1 + st.pdbm - 30) / 10), a = st.psi * Math.PI / 360, g = Math.pow(10, st.g2 / 20);
+      const h1 = [Math.cos(a), -Math.sin(a)], h2 = [g * Math.cos(a), g * Math.sin(a)];
+      const pts = rateRegion(h1, h2, P, 72, 48), bd = pareto(pts, 160);
+      let iS = 0, iM = 0, iF = 0, bS = -1, bM = -1, bF = -1e9;
+      for (let i = 0; i < pts.length; i += 2) {
+        const r1 = pts[i], r2 = pts[i + 1], s = r1 + r2, m = Math.min(r1, r2), f = Math.log(r1 + 1e-9) + Math.log(r2 + 1e-9);
+        if (s > bS) { bS = s; iS = i; } if (m > bM) { bM = m; iM = i; } if (f > bF) { bF = f; iF = i; }
+      }
+      const pick = { "max sum rate": [pts[iS], pts[iS + 1], "■", T.H], "max-min fairness": [pts[iM], pts[iM + 1], "▲", T.acc], "proportional fairness": [pts[iF], pts[iF + 1], "●", T.amber] };
+      ["zf", "mrt"].forEach(t => { const Wq = rPrecoder([h1, h2], t, P); if (Wq) { const e = rEval([h1, h2], Wq, P); pick[t.toUpperCase()] = [lg2(e[0].sinr), lg2(e[1].sinr), t === "zf" ? "×" : "+", T.E]; } });
+      frame(ctx, T, W0, H0);
+      const top = Math.max(bd.m1, ...bd.ys) * 1.08 + 0.1;
+      title(ctx, T, "Rate region at " + st.pdbm + " dBm (SNR " + (st.snr1 + st.pdbm - 30) + " dB)", R1.x, 24);
+      axes(ctx, T, R1, 0, top, 0, top, "rate of user 1 (b/s/Hz)", "rate of user 2 (b/s/Hz)");
+      ctx.fillStyle = T.dark ? "rgba(124,180,255,.10)" : "rgba(29,78,216,.07)";
+      for (let i = 0; i < pts.length; i += 14) ctx.fillRect(mapX(R1, pts[i], 0, top) - 0.6, mapY(R1, pts[i + 1], 0, top) - 0.6, 1.2, 1.2);
+      plotLines(ctx, R1, bd.xs, [{ y: bd.ys, c: T.E, w: 2.2 }], 0, top, 0, top);
+      ctx.save(); ctx.strokeStyle = T.grid; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(R1.x, R1.y + R1.h); ctx.lineTo(R1.x + R1.w, R1.y); ctx.stroke(); ctx.restore();
+      Object.entries(pick).forEach(([nm, [x, y, sym, c]]) => label(ctx, T, sym, mapX(R1, x, 0, top), mapY(R1, y, 0, top) + 5, "center", c, "700 15px Inter, sans-serif"));
+      legend(ctx, T, R1.x + R1.w - 128, R1.y + 16, [[T.H, "■ max sum"], [T.acc, "▲ max-min"], [T.amber, "● prop. fair"], [T.E, "× ZF, + MRT"]].map(([c, t]) => [c, t, "line"]));
+      // energy efficiency vs transmit power, ZF + water-filling
+      const gz = zfGains([h1, h2]), dbms = Array.from({ length: 121 }, (_, i) => i / 3), B = 20e6, eta = 0.35;
+      const ee = dbms.map(d => { const Pw = Math.pow(10, (d - 30) / 10), Ps = Math.pow(10, (st.snr1 + d - 30) / 10), wf = zfWaterfill(gz, Ps); const r = wf.p.reduce((s, p, k) => s + lg2(p * gz[k]), 0); return B * r / (Pw / eta + st.pc) / 1e6; });
+      let ib = 0; ee.forEach((v, i) => { if (v > ee[ib]) ib = i; });
+      const eTop = Math.max(...ee) * 1.15 || 1;
+      title(ctx, T, "Energy efficiency (ZF + water-filling)", R2.x, 24);
+      axes(ctx, T, R2, 0, 40, 0, eTop, "transmit power (dBm)", "Mbit per joule");
+      plotLines(ctx, R2, dbms, [{ y: ee, c: T.acc, w: 2.2 }], 0, 40, 0, eTop);
+      mark(ctx, T, R2, mapX(R2, dbms[ib], 0, 40), T.H, "best: " + dbms[ib].toFixed(1) + " dBm", 0);
+      mark(ctx, T, R2, mapX(R2, st.pdbm, 0, 40), T.amber, "now", 1, [2, 3]);
+      const rowsH = Object.entries(pick).map(([nm, [x, y]]) => `<tr><td>${nm}</td><td>${x.toFixed(2)}</td><td>${y.toFixed(2)}</td><td>${(x + y).toFixed(2)}</td><td>${Math.min(x, y).toFixed(2)}</td><td>${jain([x, y]).toFixed(3)}</td></tr>`).join("");
+      const iNow = Math.round(st.pdbm * 3);
+      readout.innerHTML = `<table><tr><th>operating point</th><th>R₁</th><th>R₂</th><th>sum</th><th>min</th><th>Jain index</th></tr>${rowsH}</table>` +
+        `Energy efficiency now: <b>${fmt(ee[iNow])} Mbit/J</b>; it peaks at <b>${dbms[ib].toFixed(1)} dBm</b> with ${fmt(ee[ib])} Mbit/J. More power always buys more rate, but past the peak each extra joule buys fewer bits.`;
+    }
+    draw(); onTheme(draw);
+  }
+
+  // ------------------------------------------------------------------ Part 7 helpers: complex channels and power allocation
+  function randH(M, K, seed, spreadDb) {   // i.i.d. Rayleigh, user k scaled by a large-scale gain falling linearly in dB
+    const r = rng(seed), Hr = new Float64Array(M * K), Hi = new Float64Array(M * K);
+    for (let k = 0; k < K; k++) {
+      const b = Math.pow(10, -(spreadDb || 0) * (K > 1 ? k / (K - 1) : 0) / 20) / Math.SQRT2;
+      for (let m = 0; m < M; m++) { Hr[m * K + k] = b * gauss(r); Hi[m * K + k] = b * gauss(r); }
+    }
+    return [Hr, Hi];
+  }
+  function czfGains(Hr, Hi, M, K) {
+    const [Gr, Gi] = cAhB(Hr, Hi, Hr, Hi, M, K, K), [Ir] = cinv(Gr, Gi, K);
+    return Array.from({ length: K }, (_, k) => 1 / Ir[k * K + k]);
+  }
+  function maxminPow(g, P) { const t = P / g.reduce((s, v) => s + 1 / v, 0); return g.map(v => t / v); }
+  function pfPow(g, P) {                  // maximise sum_k log(log2(1 + p_k g_k)) subject to sum p = P (KKT, nested bisection)
+    const dR = (p, gk) => { const x = 1 + p * gk; return gk / (x * Math.log(x)); };  // d/dp log(ln(1 + p g)), decreasing in p
+    const pOf = (nu, gk) => { let lo = 1e-12, hi = P; if (dR(hi, gk) >= nu) return hi; for (let i = 0; i < 60; i++) { const m = Math.sqrt(lo * hi); if (dR(m, gk) > nu) lo = m; else hi = m; } return Math.sqrt(lo * hi); };
+    let lo = 1e-9, hi = 1e9;
+    for (let i = 0; i < 80; i++) { const nu = Math.sqrt(lo * hi), s = g.reduce((a, gk) => a + pOf(nu, gk), 0); if (s > P) lo = nu; else hi = nu; }
+    return g.map(gk => pOf(Math.sqrt(lo * hi), gk));
+  }
+  const POLICIES = [["wf", "water-filling (max sum rate)"], ["eq", "equal power"], ["pf", "proportional fairness"], ["mm", "max-min fairness"]];
+  function powersFor(pol, g, P) { return pol === "wf" ? zfWaterfill(g, P).p : pol === "eq" ? g.map(() => P / g.length) : pol === "pf" ? pfPow(g, P) : maxminPow(g, P); }
+
+  // ================================================================== C55. power allocation on top of zero forcing
+  function zfpaDemo(root) {
+    const W0 = 760, H0 = 400;
+    const st = { M: 8, K: 4, snr: 10, spread: 12, pol: "wf", seed: 7 };
+    const s0 = sl("Base-station antennas M", 2, 16, 1, st.M, v => v, v => { st.M = v; if (st.K > v) { st.K = v; s1.inp.value = v; s1.out.textContent = v; } upd(); });
+    const s1 = sl("Users K", 1, 8, 1, st.K, v => v, v => { st.K = Math.min(v, st.M); s1.inp.value = st.K; s1.out.textContent = st.K; upd(); });
+    const s2 = sl("Total transmit SNR P/σ²", -10, 30, 1, st.snr, v => v + " dB", v => { st.snr = v; upd(); });
+    const s3 = sl("Path-loss spread, first to last user", 0, 30, 1, st.spread, v => v + " dB", v => { st.spread = v; upd(); });
+    const p0 = selectCtrl("Power allocation", POLICIES, v => { st.pol = v; upd(); });
+    const b0 = button("New channels", () => { st.seed++; upd(); });
+    const { ctx, readout } = setup(root, W0, H0, [s0.row, s1.row, s2.row, s3.row, p0.row, b0],
+      "Zero forcing turns the K users into K separate, interference-free pipes with gains g_k = 1/[(HᴴH)⁻¹]_kk. Left: each user's floor 1/g_k (grey) with its power p_k poured on top (colour). With water-filling the tops are level. Right: the rates each policy gives.");
+    const R1 = { x: 60, y: 40, w: 300, h: 300 }, R2 = { x: 440, y: 40, w: 300, h: 300 }, upd = throttled(draw);
+    function draw() {
+      const T = theme(), M = st.M, K = st.K, P = Math.pow(10, st.snr / 10), [Hr, Hi] = randH(M, K, st.seed, st.spread), g = czfGains(Hr, Hi, M, K);
+      const all = {}; POLICIES.forEach(([k]) => { const p = powersFor(k, g, P); all[k] = { p, r: p.map((v, i) => lg2(v * g[i])) }; });
+      const cur = all[st.pol], cols = UCOL(T);
+      frame(ctx, T, W0, H0);
+      // vessel
+      const fl = g.map(v => 1 / v), tops = fl.map((f, i) => f + cur.p[i]);
+      let ymax = Math.max(...tops.filter((t, i) => cur.p[i] > 1e-9), P / K) * 1.25;
+      if (st.pol === "wf") ymax = Math.max(ymax, zfWaterfill(g, P).mu * 1.25);
+      title(ctx, T, "Floors 1/g_k and powers p_k  (" + POLICIES.find(q => q[0] === st.pol)[1] + ")", R1.x, 24);
+      axes(ctx, T, R1, 0, K, 0, ymax, "user k", "power (× noise)", { nx: K, fx: () => "", fy: v => +v.toFixed(2) });
+      const bw = R1.w / K * 0.7;
+      for (let k = 0; k < K; k++) {
+        const x = R1.x + (k + 0.15) * R1.w / K, yF = mapY(R1, Math.min(fl[k], ymax), 0, ymax), yT = mapY(R1, Math.min(tops[k], ymax), 0, ymax);
+        ctx.fillStyle = T.dark ? "rgba(230,237,243,.22)" : "rgba(15,44,76,.16)"; ctx.fillRect(x, yF, bw, R1.y + R1.h - yF);
+        ctx.fillStyle = cols[k % cols.length]; ctx.globalAlpha = 0.8; ctx.fillRect(x, yT, bw, yF - yT); ctx.globalAlpha = 1;
+        if (fl[k] > ymax) label(ctx, T, "↑ " + fmt(fl[k]), x + bw / 2, R1.y + 12, "center", T.muted);
+        label(ctx, T, String(k + 1), x + bw / 2, R1.y + R1.h + 13, "center", T.muted);
+      }
+      if (st.pol === "wf") { const mu = zfWaterfill(g, P).mu; if (mu < ymax) { hline(ctx, R1, mapY(R1, mu, 0, ymax), T.E, [5, 4], 1.4); label(ctx, T, "water level μ", R1.x + R1.w - 4, mapY(R1, mu, 0, ymax) - 4, "right", T.E); } }
+      // rates per policy
+      const rmax = Math.max(...POLICIES.flatMap(([k]) => all[k].r)) * 1.15 || 1, gw = R2.w / K;
+      title(ctx, T, "Rate per user for each policy", R2.x, 24);
+      axes(ctx, T, R2, 0, K, 0, rmax, "user k", "rate (b/s/Hz)", { nx: K, fx: () => "", fy: v => +v.toFixed(2) });
+      const pc = { wf: T.H, eq: T.muted, pf: T.amber, mm: T.acc };
+      POLICIES.forEach(([key], q) => all[key].r.forEach((r, k) => {
+        const x = R2.x + k * gw + gw * 0.1 + q * gw * 0.2, Y = mapY(R2, r, 0, rmax);
+        ctx.fillStyle = pc[key]; ctx.globalAlpha = key === st.pol ? 1 : 0.45; ctx.fillRect(x, Y, gw * 0.18, R2.y + R2.h - Y); ctx.globalAlpha = 1;
+      }));
+      for (let k = 0; k < K; k++) label(ctx, T, String(k + 1), R2.x + (k + 0.5) * gw, R2.y + R2.h + 13, "center", T.muted);
+      legend(ctx, T, R2.x + R2.w - 150, R2.y + 16, POLICIES.map(([k, t]) => [pc[k], t.split(" (")[0]]));
+      const rows = POLICIES.map(([k, t]) => { const r = all[k].r, s = r.reduce((a, b) => a + b, 0), b = k === st.pol ? ["<b>", "</b>"] : ["", ""]; return `<tr><td>${b[0]}${t}${b[1]}</td><td>${b[0]}${s.toFixed(2)}${b[1]}</td><td>${Math.min(...r).toFixed(2)}</td><td>${jain(r).toFixed(3)}</td><td>${r.filter(v => v > 1e-6).length} of ${K}</td></tr>`; }).join("");
+      readout.innerHTML = `ZF gains g_k (dB above noise per unit power): ${g.map(v => fmt(dB10(v))).join(", ")}. ` +
+        `<table><tr><th>policy</th><th>sum rate</th><th>min rate</th><th>Jain index</th><th>users served</th></tr>${rows}</table>`;
+    }
+    draw(); onTheme(draw);
+  }
+
+  // ------------------------------------------------------------------ SINR targets: uplink-downlink duality (real 2-D toy)
+  function rsolve2(A, b) { const n = b.length, Ai = rinv(A, n); return Ai ? b.map((_, i) => b.reduce((s, v, j) => s + Ai[i * n + j] * v, 0)) : null; }
+  function dlPowers(hs, U, gam) {         // downlink powers that give SINR gam to every user with beam directions U (noise 1)
+    const K = hs.length, G = hs.map(h => U.map(u => rdot(h, u) ** 2)), A = new Float64Array(K * K), b = [];
+    for (let k = 0; k < K; k++) { const d = gam / G[k][k]; b.push(d); for (let j = 0; j < K; j++) A[k * K + j] = (j === k ? 1 : 0) - (j === k ? 0 : d * G[k][j]); }
+    const p = rsolve2(A, b); return p && p.every(v => v > 0 && isFinite(v)) ? p : null;
+  }
+  function optBeams(hs, gam) {            // fixed-point uplink power iteration (Yates); MMSE beams; downlink powers by duality
+    const K = hs.length, M = hs[0].length; let q = new Array(K).fill(0), it = 0;
+    const S = (k, q) => { const A = new Float64Array(M * M); for (let i = 0; i < M; i++) A[i * M + i] = 1; hs.forEach((h, j) => { if (j !== k) for (let a = 0; a < M; a++) for (let b = 0; b < M; b++) A[a * M + b] += q[j] * h[a] * h[b]; }); return A; };
+    for (; it < 4000; it++) {
+      const qn = hs.map((h, k) => { const x = rsolve2(S(k, q), h); return gam / rdot(h, x); });
+      if (Math.max(...qn) > 1e8) return null;
+      const ch = Math.max(...qn.map((v, k) => Math.abs(v - q[k]) / v)); q = qn; if (ch < 1e-10) break;
+    }
+    if (it >= 4000) return null;
+    const U = hs.map((h, k) => { const x = rsolve2(S(k, q), h), n = Math.hypot(...x); return x.map(v => v / n); });
+    const p = dlPowers(hs, U, gam); return p ? { p, U, q, it: it + 1 } : null;
+  }
+  function fixedBeams(hs, gam, type) {
+    let U;
+    if (type === "mrt") U = hs.map(h => { const n = Math.hypot(...h); return h.map(v => v / n); });
+    else { if (hs.length > hs[0].length) return null; const W = rPrecoder(hs, "zf", 1); if (!W) return null; U = W.map(w => { const n = Math.hypot(...w); return w.map(v => v / n); }); }
+    const p = dlPowers(hs, U, gam); return p ? { p, U } : null;
+  }
+  function solveTarget(hs, gam, kind) { return kind === "opt" ? optBeams(hs, gam) : fixedBeams(hs, gam, kind); }
+
+  // ================================================================== C56. meeting SINR targets with minimum power
+  function sinrtDemo(root) {
+    const W0 = 760, H0 = 420;
+    const st = { K: 3, a2: 35, a3: 80, g3: -2, gdb: 0, bud: 20 };
+    const p0 = selectCtrl("Users (2 antennas)", [["3", "3 users"], ["2", "2 users"]], v => { st.K = +v; upd(); });
+    const s0 = sl("Direction of user 2's channel", 5, 175, 1, st.a2, v => v + "°", v => { st.a2 = v; upd(); });
+    const s1 = sl("Direction of user 3's channel", 5, 175, 1, st.a3, v => v + "°", v => { st.a3 = v; upd(); });
+    const s2 = sl("User 3 channel gain", -10, 0, 1, st.g3, v => v + " dB", v => { st.g3 = v; upd(); });
+    const s3 = sl("SINR target γ (every user)", -10, 20, 0.5, st.gdb, v => v + " dB", v => { st.gdb = v; upd(); });
+    const s4 = sl("Power budget", 0, 40, 1, st.bud, v => v + " dB", v => { st.bud = v; upd(); });
+    const { ctx, readout } = setup(root, W0, H0, [p0.row, s0.row, s1.row, s2.row, s3.row, s4.row],
+      "Two transmit antennas. User 1's channel points along antenna 1; the sliders turn the others. Left: channels (solid) and the optimal beams (dashed, length ∝ √power). Right: the least total power that gives every user SINR γ, for the optimal beams, ZF beams and MRT beams; a missing curve means the target cannot be met at any power. Where a curve crosses the budget is the best common SINR that method can reach (max-min fairness).");
+    const R0 = { x: 20, y: 40, w: 330, h: 330 }, R2 = { x: 440, y: 40, w: 300, h: 300 }, upd = throttled(draw);
+    const maxmin = (hs, kind, bud) => {   // largest common SINR (dB) reachable within the budget, by bisection
+      let lo = -30, hi = 40; const ok = g => { const s = solveTarget(hs, Math.pow(10, g / 10), kind); return s && dB10(s.p.reduce((a, b) => a + b, 0)) <= bud; };
+      if (!ok(lo)) return -Infinity;
+      for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
+      return lo;
+    };
+    function draw() {
+      const T = theme(), K = st.K, dir = a => [Math.cos(a * Math.PI / 180), Math.sin(a * Math.PI / 180)], g3 = Math.pow(10, st.g3 / 20);
+      const hs = [dir(0), dir(st.a2), dir(st.a3).map(v => v * g3)].slice(0, K), cols = [T.E, T.H, T.acc], gam = Math.pow(10, st.gdb / 10);
+      frame(ctx, T, W0, H0);
+      title(ctx, T, "Channels h_k and optimal beams (γ = " + st.gdb + " dB)", R0.x, 24);
+      const pl = plane(ctx, T, R0, 1.4);
+      hs.forEach((h, k) => vec(ctx, T, pl, h, cols[k], "h" + (k + 1)));
+      const so = optBeams(hs, gam);
+      if (so) { const pm = Math.sqrt(Math.max(...so.p)); so.U.forEach((u, k) => vec(ctx, T, pl, u.map(v => v * 1.2 * Math.sqrt(so.p[k]) / pm), cols[k], "", [6, 4], 1.8)); }
+      else label(ctx, T, "target not reachable at any power", R0.x + R0.w / 2, R0.y + 20, "center", T.amber, "600 11px Inter, sans-serif");
+      // minimum power curves
+      const gs = Array.from({ length: 61 }, (_, i) => -10 + i * 0.5), y0 = -10, y1 = 45;
+      const curve = kind => gs.map(g => { const s = solveTarget(hs, Math.pow(10, g / 10), kind); return s ? dB10(s.p.reduce((a, b) => a + b, 0)) : NaN; });
+      const kinds = [["opt", "optimal", T.acc], ["zf", "ZF beams", T.H], ["mrt", "MRT beams", T.E]];
+      title(ctx, T, "Least total power to give everyone SINR γ", R2.x, 24);
+      axes(ctx, T, R2, -10, 20, y0, y1, "SINR target γ (dB)", "total power (dB above noise)");
+      plotLines(ctx, R2, gs, kinds.map(([k, , c]) => ({ y: curve(k), c, w: 2 })), -10, 20, y0, y1);
+      hline(ctx, R2, mapY(R2, st.bud, y0, y1), T.amber, [5, 4], 1.4); label(ctx, T, "budget", R2.x + 4, mapY(R2, st.bud, y0, y1) - 4, "left", T.amber);
+      mark(ctx, T, R2, mapX(R2, st.gdb, -10, 20), T.muted, "γ", 0, [2, 3]);
+      legend(ctx, T, R2.x + 12, R2.y + 30, kinds.map(([, t, c]) => [c, t, "line"]));
+      const rows = kinds.map(([k, t]) => {
+        const s = solveTarget(hs, gam, k), mm = maxmin(hs, k, st.bud);
+        const pw = s ? s.p.map(v => fmt(dB10(v))).join(" / ") + " dB" : "infeasible", tot = s ? fmtDb(dB10(s.p.reduce((a, b) => a + b, 0))) : "–";
+        return `<tr><td>${t}</td><td>${tot}</td><td>${pw}</td><td>${isFinite(mm) ? fmtDb(mm) : "none"}</td></tr>`;
+      }).join("");
+      readout.innerHTML = `<table><tr><th>beams</th><th>total power for γ = ${st.gdb} dB</th><th>per-user powers</th><th>best common SINR within ${st.bud} dB</th></tr>${rows}</table>` +
+        (so ? `The optimal solution took <b>${so.it}</b> fixed-point iterations; its uplink (dual) powers add up to ${fmtDb(dB10(so.q.reduce((a, b) => a + b, 0)))}, the same total as the downlink, as duality says.` : "");
+    }
+    draw(); onTheme(draw);
+  }
+
+  // ------------------------------------------------------------------ WMMSE for the multi-user MISO downlink (complex)
+  function cRates(Hr, Hi, Wr, Wi, M, K) {
+    const [Er, Ei] = cAhB(Hr, Hi, Wr, Wi, M, K, K);
+    return Array.from({ length: K }, (_, k) => { let s = 0, t = 1; for (let j = 0; j < K; j++) { const v = Er[k * K + j] ** 2 + Ei[k * K + j] ** 2; t += v; if (j === k) s = v; } return lg2(s / (t - s)); });
+  }
+  function scaled(W, P) { return [W[0].map(v => v * Math.sqrt(P)), W[1].map(v => v * Math.sqrt(P))]; }
+  function wmmse(Hr, Hi, M, K, P, W0, iters) {
+    let [Wr, Wi] = [Float64Array.from(W0[0]), Float64Array.from(W0[1])]; const hist = [cRates(Hr, Hi, Wr, Wi, M, K).reduce((a, b) => a + b, 0)];
+    for (let it = 0; it < iters; it++) {
+      const [Er, Ei] = cAhB(Hr, Hi, Wr, Wi, M, K, K), ur = [], ui = [], om = [];
+      for (let k = 0; k < K; k++) {
+        let t = 1; for (let j = 0; j < K; j++) t += Er[k * K + j] ** 2 + Ei[k * K + j] ** 2;
+        const sr = Er[k * K + k], si = Ei[k * K + k], s = sr * sr + si * si;
+        ur.push(sr / t); ui.push(si / t); om.push(t / (t - s));          // u_k = h_kᴴw_k / total; weight = 1/MSE = 1 + SINR
+      }
+      const Ar = new Float64Array(M * M), Ai = new Float64Array(M * M);
+      for (let j = 0; j < K; j++) { const c = om[j] * (ur[j] ** 2 + ui[j] ** 2); for (let a = 0; a < M; a++) for (let b = 0; b < M; b++) {
+        const har = Hr[a * K + j], hai = Hi[a * K + j], hbr = Hr[b * K + j], hbi = Hi[b * K + j];
+        Ar[a * M + b] += c * (har * hbr + hai * hbi); Ai[a * M + b] += c * (hai * hbr - har * hbi); } }
+      const build = mu => {
+        const Br = Float64Array.from(Ar), Bi = Float64Array.from(Ai); for (let a = 0; a < M; a++) Br[a * M + a] += mu;
+        const [Ir, Ii] = cinv(Br, Bi, M), Nr = new Float64Array(M * K), Ni = new Float64Array(M * K); let pw = 0;
+        for (let k = 0; k < K; k++) {
+          const xr = new Float64Array(M), xi = new Float64Array(M); for (let m = 0; m < M; m++) { xr[m] = Hr[m * K + k]; xi[m] = Hi[m * K + k]; }
+          const [yr, yi] = cmatvec(Ir, Ii, M, xr, xi), cr = om[k] * ur[k], ci = -om[k] * ui[k];   // w_k = ω_k conj(u_k) (A + μI)⁻¹ h_k
+          for (let m = 0; m < M; m++) { Nr[m * K + k] = cr * yr[m] - ci * yi[m]; Ni[m * K + k] = cr * yi[m] + ci * yr[m]; pw += Nr[m * K + k] ** 2 + Ni[m * K + k] ** 2; }
+        }
+        return { Nr, Ni, pw };
+      };
+      let res = K >= M ? build(0) : null;
+      if (!res || !isFinite(res.pw) || res.pw > P) {
+        let lo = 0, hi = 1e-3; while (build(hi).pw > P && hi < 1e12) hi *= 4;
+        for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (build(m).pw > P) lo = m; else hi = m; }
+        res = build(hi);
+      }
+      Wr = res.Nr; Wi = res.Ni; hist.push(cRates(Hr, Hi, Wr, Wi, M, K).reduce((a, b) => a + b, 0));
+    }
+    return { hist, Wr, Wi };
+  }
+  function baseline(Hr, Hi, M, K, P, t) { if (t === "zf" && K > M) return null; return scaled(precoder(Hr, Hi, M, K, t, P), P); }
+
+  // ================================================================== C57. WMMSE: sum-rate maximisation by iteration
+  function wmmseDemo(root) {
+    const W0 = 760, H0 = 400;
+    const st = { M: 4, K: 4, snr: 10, seed: 3 };
+    const s0 = sl("Base-station antennas M", 2, 8, 1, st.M, v => v, v => { st.M = v; upd(); });
+    const s1 = sl("Users K", 2, 8, 1, st.K, v => v, v => { st.K = v; upd(); });
+    const s2 = sl("Total transmit SNR P/σ²", -10, 30, 1, st.snr, v => v + " dB", v => { st.snr = v; upd(); });
+    const b0 = button("New channels", () => { st.seed++; upd(); });
+    const { ctx, readout } = setup(root, W0, H0, [s0.row, s1.row, s2.row, b0],
+      "Rayleigh-fading users, total power P. Left: sum rate after each WMMSE iteration, started from RZF and from MRT, against the closed-form precoders (flat lines). Right: sum rate versus SNR for each method (WMMSE: the better of 40 iterations from RZF and from MRT).");
+    const R1 = { x: 60, y: 40, w: 300, h: 300 }, R2 = { x: 440, y: 40, w: 300, h: 300 }, upd = throttled(draw);
+    function draw() {
+      const T = theme(), M = st.M, K = st.K, P = Math.pow(10, st.snr / 10), [Hr, Hi] = randH(M, K, st.seed, 0), N = 30;
+      const base = {}; ["mrt", "zf", "rzf"].forEach(t => { const W = baseline(Hr, Hi, M, K, P, t); base[t] = W ? cRates(Hr, Hi, W[0], W[1], M, K).reduce((a, b) => a + b, 0) : NaN; });
+      const fromR = wmmse(Hr, Hi, M, K, P, baseline(Hr, Hi, M, K, P, "rzf"), N), fromM = wmmse(Hr, Hi, M, K, P, baseline(Hr, Hi, M, K, P, "mrt"), N);
+      frame(ctx, T, W0, H0);
+      const top = Math.max(...fromR.hist, ...fromM.hist, ...Object.values(base).filter(isFinite)) * 1.12 + 0.1, its = Array.from({ length: N + 1 }, (_, i) => i);
+      title(ctx, T, "WMMSE iterations  (M = " + M + ", K = " + K + ", " + st.snr + " dB)", R1.x, 24);
+      axes(ctx, T, R1, 0, N, 0, top, "iteration", "sum rate (b/s/Hz)");
+      plotLines(ctx, R1, its, [{ y: its.map(() => base.mrt), c: T.E, dash: [5, 4], w: 1.3 }, { y: its.map(() => base.zf), c: T.H, dash: [5, 4], w: 1.3 }, { y: its.map(() => base.rzf), c: T.acc, dash: [5, 4], w: 1.3 },
+        { y: fromR.hist, c: T.amber, w: 2.4 }, { y: fromM.hist, c: T.violet, w: 2 }], 0, N, 0, top);
+      legend(ctx, T, R1.x + R1.w - 140, R1.y + R1.h - 80, [[T.amber, "WMMSE from RZF", "line"], [T.violet, "WMMSE from MRT", "line"], [T.acc, "RZF", "line"], [T.H, "ZF", "line"], [T.E, "MRT", "line"]]);
+      legend(ctx, T, R2.x + 12, R2.y + 16, [[T.amber, "WMMSE", "line"], [T.acc, "RZF", "line"], [T.H, "ZF", "line"], [T.E, "MRT", "line"]]);
+      const snrs = [-10, -5, 0, 5, 10, 15, 20, 25, 30], cur = { mrt: [], zf: [], rzf: [], wm: [] };
+      snrs.forEach(s => {
+        const p = Math.pow(10, s / 10);
+        ["mrt", "zf", "rzf"].forEach(t => { const W = baseline(Hr, Hi, M, K, p, t); cur[t].push(W ? cRates(Hr, Hi, W[0], W[1], M, K).reduce((a, b) => a + b, 0) : NaN); });
+        cur.wm.push(Math.max(wmmse(Hr, Hi, M, K, p, baseline(Hr, Hi, M, K, p, "rzf"), 40).hist.pop(), wmmse(Hr, Hi, M, K, p, baseline(Hr, Hi, M, K, p, "mrt"), 40).hist.pop()));
+      });
+      const top2 = Math.max(...cur.wm, ...cur.rzf) * 1.1 + 0.1;
+      title(ctx, T, "Sum rate vs SNR (this channel)", R2.x, 24);
+      axes(ctx, T, R2, -10, 30, 0, top2, "total SNR P/σ² (dB)", "");
+      plotLines(ctx, R2, snrs, [{ y: cur.mrt, c: T.E, w: 1.8 }, { y: cur.zf, c: T.H, w: 1.8 }, { y: cur.rzf, c: T.acc, w: 1.8 }, { y: cur.wm, c: T.amber, w: 2.4 }], -10, 30, 0, top2);
+      mark(ctx, T, R2, mapX(R2, st.snr, -10, 30), T.muted, st.snr + " dB", 0, [2, 3]);
+      const rW = cRates(Hr, Hi, fromR.Wr, fromR.Wi, M, K), Wq = baseline(Hr, Hi, M, K, P, "rzf"), rR = cRates(Hr, Hi, Wq[0], Wq[1], M, K);
+      const wmB = Math.max(fromR.hist[N], fromM.hist[N]);
+      readout.innerHTML = `Sum rates: MRT <b>${fmt(base.mrt)}</b>, ZF <b>${isFinite(base.zf) ? fmt(base.zf) : "n/a (K > M)"}</b>, RZF <b>${fmt(base.rzf)}</b>, WMMSE <b>${fmt(fromR.hist[N])}</b> from RZF and <b>${fmt(fromM.hist[N])}</b> from MRT` +
+        (Math.abs(fromR.hist[N] - fromM.hist[N]) > 0.05 * wmB ? " (different starting points end at different local optima)" : "") + `. ` +
+        `Per-user rates, RZF: ${rR.map(v => v.toFixed(2)).join(", ")}; WMMSE: ${rW.map(v => v.toFixed(2)).join(", ")}` +
+        (rW.some(v => v < 0.05) ? ". WMMSE switches some users (nearly) off: the sum rate does not care who gets the bits." : ".");
+    }
+    draw(); onTheme(draw);
+  }
+
+  // ------------------------------------------------------------------ Gamma(M, 1/M) distribution of the hardened gain
+  const lnFact = n => { let s = 0; for (let i = 2; i <= n; i++) s += Math.log(i); return s; };
+  function gamPdf(x, M) { return x <= 0 ? 0 : Math.exp(M * Math.log(M) + (M - 1) * Math.log(x) - M * x - lnFact(M - 1)); }
+  function gamCdf(x, M) {                 // P(X < x) = 1 - e^{-z} sum_{n<M} z^n/n!, z = M x (log-sum-exp)
+    if (x <= 0) return 0; const z = M * x; let mx = -Infinity; const t = [];
+    for (let n = 0; n < M; n++) { const v = n * Math.log(z) - lnFact(n) - z; t.push(v); if (v > mx) mx = v; }
+    const s = Math.exp(mx) * t.reduce((a, v) => a + Math.exp(v - mx), 0); return Math.max(0, 1 - s);
+  }
+  function gamQ(p, M) { let lo = 0, hi = 5; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (gamCdf(m, M) < p) lo = m; else hi = m; } return (lo + hi) / 2; }
+
+  // ================================================================== C58. channel hardening by numbers
+  function hardNumDemo(root) {
+    const W0 = 760, H0 = 400, MS = [1, 2, 4, 8, 16, 32, 64, 128, 256];
+    const st = { mi: 4, rho: 0, seed: 1 };
+    const s0 = sl("Antennas M", 0, 8, 1, st.mi, v => MS[v], v => { st.mi = v; upd(); });
+    const s1 = sl("SNR per antenna ρ", -20, 20, 1, st.rho, v => v + " dB", v => { st.rho = v; upd(); });
+    const b0 = button("Redraw 2000 blocks", () => { st.seed++; upd(); });
+    const { ctx, readout } = setup(root, W0, H0, [s0.row, s1.row, b0],
+      "i.i.d. Rayleigh fading, maximum-ratio precoding, 2000 independent coherence blocks. Left: histogram of the normalised gain ‖h‖²/M with its exact Gamma(M, 1/M) density and the 1 % point (the fade margin for 99 % reliability). Right: the downlink rate when the user knows its channel exactly (ergodic, simulated) and when it knows only the average, the hardening bound.");
+    const R1 = { x: 60, y: 40, w: 300, h: 300 }, R2 = { x: 440, y: 40, w: 300, h: 300 }, upd = throttled(draw);
+    function draw() {
+      const T = theme(), M = MS[st.mi], rho = Math.pow(10, st.rho / 10), r = rng(1000 * st.seed + M), NB = 2000;
+      const x = Array.from({ length: NB }, () => { let s = 0; for (let m = 0; m < M; m++) s -= Math.log(r()); return s / M; });
+      const mean = x.reduce((a, b) => a + b, 0) / NB, sd = Math.sqrt(x.reduce((a, b) => a + (b - mean) ** 2, 0) / NB);
+      const lowMC = x.filter(v => v < 0.5).length / NB, lowTh = gamCdf(0.5, M), q1 = gamQ(0.01, M);
+      frame(ctx, T, W0, H0);
+      const nb = 60, xmax = 3, hist = new Array(nb).fill(0); x.forEach(v => { const b = Math.floor(v / xmax * nb); if (b >= 0 && b < nb) hist[b]++; });
+      const dens = hist.map(c => c / NB / (xmax / nb)), xs = Array.from({ length: 301 }, (_, i) => i * xmax / 300), pdf = xs.map(v => gamPdf(v, M));
+      const top = Math.max(...dens, ...pdf) * 1.1;
+      title(ctx, T, "Normalised gain ‖h‖²/M over 2000 blocks (M = " + M + ")", R1.x, 24);
+      axes(ctx, T, R1, 0, xmax, 0, top, "‖h‖²/M  (mean 1)", "density");
+      ctx.fillStyle = T.dark ? "rgba(124,180,255,.45)" : "rgba(29,78,216,.30)";
+      dens.forEach((d, b) => { const X = mapX(R1, b * xmax / nb, 0, xmax), Y = mapY(R1, Math.min(d, top), 0, top); ctx.fillRect(X, Y, R1.w / nb - 1, R1.y + R1.h - Y); });
+      plotLines(ctx, R1, xs, [{ y: pdf, c: T.H, w: 2 }], 0, xmax, 0, top);
+      mark(ctx, T, R1, mapX(R1, q1, 0, xmax), T.amber, "1 %: " + fmtDb(dB10(q1)), 0);
+      mark(ctx, T, R1, mapX(R1, 1, 0, xmax), T.muted, "mean", 1, [2, 3]);
+      // rate vs M: perfect CSI (ergodic, MC) and hardening (use-and-then-forget) bound
+      const rp = [], rh = [], lm = MS.map(v => Math.log2(v));
+      MS.forEach((Mm, i) => { const rr = rng(77 + i); let s = 0; for (let b = 0; b < 1500; b++) { let g = 0; for (let m = 0; m < Mm; m++) g -= Math.log(rr()); s += lg2(rho * g * g / Mm); } rp.push(s / 1500); rh.push(lg2(rho * Mm / (rho + 1))); });
+      const top2 = Math.max(...rp) * 1.12 + 0.2;
+      title(ctx, T, "Downlink rate with MRT, ρ = " + st.rho + " dB per antenna", R2.x, 24);
+      axes(ctx, T, R2, 0, 8, 0, top2, "antennas M", "rate (b/s/Hz)", { nx: 8, fx: v => Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.pow(2, Math.round(v))) : "", fy: v => +v.toFixed(1) });
+      plotLines(ctx, R2, lm, [{ y: rp, c: T.E, w: 2.2 }, { y: rh, c: T.acc, w: 2.2, dash: [6, 4] }], 0, 8, 0, top2);
+      mark(ctx, T, R2, mapX(R2, Math.log2(M), 0, 8), T.amber, "M = " + M, 0, [2, 3]);
+      legend(ctx, T, R2.x + 12, R2.y + 30, [[T.E, "user knows h (ergodic)", "line"], [T.acc, "user knows only the mean (hardening)", "line"]]);
+      readout.innerHTML = `<table><tr><th>M = ${M}</th><th>theory</th><th>2000 blocks</th></tr>` +
+        `<tr><td>mean of ‖h‖²/M</td><td>1</td><td>${mean.toFixed(3)}</td></tr><tr><td>standard deviation</td><td>1/√M = ${(1 / Math.sqrt(M)).toFixed(3)}</td><td>${sd.toFixed(3)}</td></tr>` +
+        `<tr><td>P(gain < half the mean)</td><td>${lowTh < 1e-4 ? lowTh.toExponential(1) : (100 * lowTh).toFixed(2) + " %"}</td><td>${(100 * lowMC).toFixed(2)} %</td></tr>` +
+        `<tr><td>fade margin for 99 % of blocks</td><td>${fmtDb(dB10(q1))}</td><td>${fmtDb(dB10(x.slice().sort((a, b) => a - b)[Math.floor(0.01 * NB)]))}</td></tr>` +
+        `<tr><td>rate: knows h / knows mean</td><td colspan=2>${rp[st.mi].toFixed(2)} / ${rh[st.mi].toFixed(2)} b/s/Hz (gap ${(rp[st.mi] - rh[st.mi]).toFixed(2)})</td></tr></table>`;
+    }
+    draw(); onTheme(draw);
+  }
+
   // ------------------------------------------------------------------ bootstrap
   const DEMOS = {
     "c-chain": chainDemo, "c-coding": codingDemo, "c-mapping": mappingDemo, "c-pulse": pulseDemo, "c-iq": iqDemo2, "c-noise": noiseDemo,
@@ -3885,7 +4441,8 @@
     "c-tdd": tddDemo, "c-muflow": muFlowDemo, "c-harden": hardenDemo, "c-fav": favDemo, "c-precode": precodeDemo, "c-combine": combineDemo, "c-hybrid": hybridDemo, "c-pilotc": pilotDemo, "c-scaling": scalingDemo,
     "c-nfmodels": nfModelsDemo, "c-reactive": reactiveDemo, "c-amp": ampDemo, "c-rayleigh": rayleighDemo, "c-ebrd": ebrdDemo, "c-bmap": boundaryMapDemo,
     "c-dof": dofDemo, "c-losmimo": losMimoDemo, "c-ldma": ldmaDemo, "c-polar": polarDemo, "c-omp": ompDemo, "c-bt": btDemo,
-    "c-sparse": sparseDemo, "c-thin": thinDemo, "c-geom": geomDemo, "c-sll": sllDemo, "c-jam": jamDemo, "c-wb": wbDemo, "c-vr": vrDemo
+    "c-sparse": sparseDemo, "c-thin": thinDemo, "c-geom": geomDemo, "c-sll": sllDemo, "c-jam": jamDemo, "c-wb": wbDemo, "c-vr": vrDemo,
+    "c-toy": toyDemo, "c-nulls": nullsDemo, "c-metrics": metricsDemo, "c-zfpa": zfpaDemo, "c-sinrt": sinrtDemo, "c-wmmse": wmmseDemo, "c-hardnum": hardNumDemo
   };
   function init() {
     document.querySelectorAll(".nf-demo:not([data-ready])").forEach(root => {

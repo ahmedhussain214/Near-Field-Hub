@@ -84,4 +84,16 @@ arrays. Each post has an interactive demo; the maths sits in collapsible boxes.
 | 12 | [Wideband Hybrid Arrays: Beam Split and How Many RF Chains](wideband.md) | <span class="nf-status ready">published</span> |
 | 13 | [Visibility Regions: When Users See Only Part of the Array](visibility-regions.md) | <span class="nf-status ready">published</span> |
 
+**Part 7: Precoding by toy examples, metrics and optimisation**
+
+| # | Post | Status |
+|---|---|---|
+| 1 | [Precoding in a 2×2 Toy: Reading the Effective Channel](precoding-toy.md) | <span class="nf-status ready">published</span> |
+| 2 | [The Price of Nulls: MRT, ZF and RZF as Users Get Closer](price-of-nulls.md) | <span class="nf-status ready">published</span> |
+| 3 | [Precoding Metrics: Sum Rate, Fairness and Energy Efficiency](precoding-metrics.md) | <span class="nf-status ready">published</span> |
+| 4 | [Power Allocation on Top of Zero Forcing](zf-power-allocation.md) | <span class="nf-status ready">published</span> |
+| 5 | [Meeting SINR Targets with Minimum Power](sinr-targets.md) | <span class="nf-status ready">published</span> |
+| 6 | [WMMSE: Maximising the Sum Rate by Iteration](wmmse.md) | <span class="nf-status ready">published</span> |
+| 7 | [Channel Hardening by Numbers](channel-hardening-numbers.md) | <span class="nf-status ready">published</span> |
+
 [:octicons-arrow-left-24: All categories](../index.md)
