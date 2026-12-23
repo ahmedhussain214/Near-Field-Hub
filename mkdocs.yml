@@ -63,6 +63,7 @@ extra_javascript:
   - javascripts/nf-comm.js
   - javascripts/nf-isac.js
   - javascripts/nf-waves.js
+  - javascripts/nf-tac.js
 
 markdown_extensions:
   - abbr
@@ -212,6 +213,18 @@ nav:
           - "OAM Is a Special Case of MIMO": blog/structured-waves/oam-is-mimo.md
           - "OAM Versus MIMO: Capacity, Distance and Alignment": blog/structured-waves/oam-vs-mimo-capacity.md
           - "OAM Myths and Facts": blog/structured-waves/oam-myths.md
+      - Spread Spectrum and Tactical Links:
+          - blog/tactical-links/index.md
+          - "Spread Spectrum: Trading Bandwidth for Robustness": blog/tactical-links/spread-spectrum-basics.md
+          - "Direct Sequence: Chips, PN Codes and the Correlator": blog/tactical-links/dsss.md
+          - "Frequency Hopping: Moving Away from the Jammer": blog/tactical-links/fhss.md
+          - "GPS Signals: Spread Spectrum Below the Noise": blog/tactical-links/gps-signals.md
+          - "A Field Guide to NATO and Tactical Waveforms": blog/tactical-links/nato-waveforms.md
+          - "Link 16: TDMA, CCSK and 77 000 Hops per Second": blog/tactical-links/link-16.md
+          - "Automatic Modulation Classification": blog/tactical-links/modulation-classification.md
+          - "How an Aircraft Tactical Data Link Network Is Designed": blog/tactical-links/tactical-data-links.md
+          - "MANETs: Networks Without Infrastructure": blog/tactical-links/manet.md
+          - "Designing Radios for Fast-Moving Aircraft": blog/tactical-links/airborne-radios.md
       - Sensing:
           - blog/sensing/index.md
           - "What a Radar Measures": blog/sensing/radar-introduction.md

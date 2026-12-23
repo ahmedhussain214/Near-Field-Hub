@@ -5,7 +5,7 @@ with equations, figures and, where they help, interactive animations. The catego
 one another, but each post states what it assumes, so you can also jump straight to the topic you need.
 
 !!! tip "Suggested reading order"
-    **Introduction → Electromagnetics → Communication → ISAC → Structured Waves → Sensing → Localization → Imaging.**
+    **Introduction → Electromagnetics → Communication → ISAC → Structured Waves → Spread Spectrum and Tactical Links → Sensing → Localization → Imaging.**
     The Introduction gives the notation used throughout the site (array geometry, response vectors).
 
 ## Categories
@@ -41,6 +41,12 @@ one another, but each post states what it assumes, so you can also jump straight
     ---
 
     Bessel beams that do not spread, Airy beams that bend, and orbital angular momentum: is OAM anything more than MIMO?
+
+-   :material-radio-handheld:{ .lg .middle } **[Spread Spectrum and Tactical Links](tactical-links/index.md)**
+
+    ---
+
+    DSSS and frequency hopping, GPS signals, NATO waveforms and Link 16, modulation classification, tactical data link and MANET design, and radios for fast aircraft.
 
 -   :material-radar:{ .lg .middle } **[Sensing](sensing/index.md)**
 
@@ -165,6 +171,16 @@ one another, but each post states what it assumes, so you can also jump straight
 | [OAM Is a Special Case of MIMO](structured-waves/oam-is-mimo.md) | Structured Waves | <span class="nf-status ready">published</span> |
 | [OAM Versus MIMO: Capacity, Distance and Alignment](structured-waves/oam-vs-mimo-capacity.md) | Structured Waves | <span class="nf-status ready">published</span> |
 | [OAM Myths and Facts](structured-waves/oam-myths.md) | Structured Waves | <span class="nf-status ready">published</span> |
+| [Spread Spectrum: Trading Bandwidth for Robustness](tactical-links/spread-spectrum-basics.md) | Spread Spectrum and Tactical Links | <span class="nf-status ready">published</span> |
+| [Direct Sequence: Chips, PN Codes and the Correlator](tactical-links/dsss.md) | Spread Spectrum and Tactical Links | <span class="nf-status ready">published</span> |
+| [Frequency Hopping: Moving Away from the Jammer](tactical-links/fhss.md) | Spread Spectrum and Tactical Links | <span class="nf-status ready">published</span> |
+| [GPS Signals: Spread Spectrum Below the Noise](tactical-links/gps-signals.md) | Spread Spectrum and Tactical Links | <span class="nf-status ready">published</span> |
+| [A Field Guide to NATO and Tactical Waveforms](tactical-links/nato-waveforms.md) | Spread Spectrum and Tactical Links | <span class="nf-status ready">published</span> |
+| [Link 16: TDMA, CCSK and 77 000 Hops per Second](tactical-links/link-16.md) | Spread Spectrum and Tactical Links | <span class="nf-status ready">published</span> |
+| [Automatic Modulation Classification](tactical-links/modulation-classification.md) | Spread Spectrum and Tactical Links | <span class="nf-status ready">published</span> |
+| [How an Aircraft Tactical Data Link Network Is Designed](tactical-links/tactical-data-links.md) | Spread Spectrum and Tactical Links | <span class="nf-status ready">published</span> |
+| [MANETs: Networks Without Infrastructure](tactical-links/manet.md) | Spread Spectrum and Tactical Links | <span class="nf-status ready">published</span> |
+| [Designing Radios for Fast-Moving Aircraft](tactical-links/airborne-radios.md) | Spread Spectrum and Tactical Links | <span class="nf-status ready">published</span> |
 | [What a Radar Measures](sensing/radar-introduction.md) | Sensing | <span class="nf-status ready">published</span> |
 | [The Radar Chain, End to End](sensing/radar-block-diagram.md) | Sensing | <span class="nf-status ready">published</span> |
 | [The Radar Range Equation](sensing/radar-range-equation.md) | Sensing | <span class="nf-status ready">published</span> |
