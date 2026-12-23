@@ -77,6 +77,10 @@ tracking rather than by dense pilots.
     $\Delta\phi = 4\pi h_1 h_2/(\lambda d)$, and the gain $(\lambda/4\pi d)^2|1 + \Gamma e^{j\Delta\phi}|^2$; the last null is at
     $d = 2h_1h_2/\lambda$ and beyond $4h_1h_2/\lambda$ the gain falls as $1/d^4$.
 
+!!! info "Go deeper"
+    The [Airborne Radios and Data Links](../airborne/index.md) series covers airborne radio design in full: the radio's interior
+    and standards, an end-to-end model, waveforms and spectra, antennas, co-site interference, data links, airworthiness and reliability.
+
 ## Further reading
 
 - E. Haas, "Aeronautical channel modeling," *IEEE Trans. Veh. Technol.*, vol. 51, no. 2, 2002.

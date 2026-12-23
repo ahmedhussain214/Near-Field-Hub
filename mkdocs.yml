@@ -64,6 +64,7 @@ extra_javascript:
   - javascripts/nf-isac.js
   - javascripts/nf-waves.js
   - javascripts/nf-tac.js
+  - javascripts/nf-air.js
 
 markdown_extensions:
   - abbr
@@ -225,6 +226,24 @@ nav:
           - "How an Aircraft Tactical Data Link Network Is Designed": blog/tactical-links/tactical-data-links.md
           - "MANETs: Networks Without Infrastructure": blog/tactical-links/manet.md
           - "Designing Radios for Fast-Moving Aircraft": blog/tactical-links/airborne-radios.md
+      - Airborne Radios and Data Links:
+          - blog/airborne/index.md
+          - "What Makes an Airborne Radio Different": blog/airborne/airborne-vs-ground.md
+          - "Main Requirements and the Airborne Link Budget": blog/airborne/airborne-requirements.md
+          - "Inside an Airborne Radio: Blocks, Boxes and Standards": blog/airborne/airborne-radio-interior.md
+          - "The End-to-End Model of an Airborne Link": blog/airborne/airborne-end-to-end.md
+          - "Why Airborne Links Favour Non-Coherent Modulation": blog/airborne/noncoherent-modulation.md
+          - "Spectra After the Amplifier: Constant Envelope versus Linear Modulation": blog/airborne/constant-envelope-spectra.md
+          - "Burst Synchronisation Under Doppler": blog/airborne/burst-synchronization.md
+          - "The Aeronautical Channel from the Gate to Cruise": blog/airborne/aeronautical-channel.md
+          - "Coding and Interleaving Against Manoeuvre Blockages": blog/airborne/coding-interleaving.md
+          - "Antennas on an Airframe: Placement, Shadowing and Diversity": blog/airborne/airframe-antennas.md
+          - "Co-Site Interference: Many Radios, One Airframe": blog/airborne/cosite-interference.md
+          - "Where Airborne Radios Live in the Spectrum": blog/airborne/aeronautical-spectrum.md
+          - "Civil Aeronautical Data Links: ACARS to ADS-B and LDACS": blog/airborne/civil-data-links.md
+          - "Military and UAS Data Links: Latency, Range and Robustness": blog/airborne/military-uas-data-links.md
+          - "Airworthiness: How an Airborne Radio Is Certified": blog/airborne/airworthiness-certification.md
+          - "Reliability, Maintenance and the Limitations of Airborne Radios": blog/airborne/reliability-limitations.md
       - Sensing:
           - blog/sensing/index.md
           - "What a Radar Measures": blog/sensing/radar-introduction.md
