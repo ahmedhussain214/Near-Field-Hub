@@ -62,6 +62,7 @@ extra_javascript:
   - javascripts/nf-sens.js
   - javascripts/nf-comm.js
   - javascripts/nf-isac.js
+  - javascripts/nf-waves.js
 
 markdown_extensions:
   - abbr
@@ -199,6 +200,18 @@ nav:
           - "Duty Cycle and Full Duplex: Listening While Transmitting": blog/isac/full-duplex-duty-cycle.md
           - "How Each Helps the Other: Sensing-Assisted Communication and Beyond": blog/isac/sensing-assisted-communication.md
           - "Radar Versus Communication: 24 Ideas on Convergence, Divergence and Synergy": blog/isac/radar-vs-comm-ideas.md
+      - Structured Waves:
+          - blog/structured-waves/index.md
+          - "Beyond the Gaussian Beam: Bessel and Airy Beams at a Glance": blog/structured-waves/structured-beams.md
+          - "Bessel Beams: A Core That Does Not Spread": blog/structured-waves/bessel-beams.md
+          - "Self-Healing: Beams That Reform Behind Obstacles": blog/structured-waves/self-healing-beams.md
+          - "Airy Beams: Bending Without Steering": blog/structured-waves/airy-beams.md
+          - "Focusing, Bessel and Airy Beams from One Array": blog/structured-waves/array-beam-shaping.md
+          - "OAM: Helical Wavefronts and Topological Charge": blog/structured-waves/oam-basics.md
+          - "Why OAM Modes Fade With Distance": blog/structured-waves/oam-divergence.md
+          - "OAM Is a Special Case of MIMO": blog/structured-waves/oam-is-mimo.md
+          - "OAM Versus MIMO: Capacity, Distance and Alignment": blog/structured-waves/oam-vs-mimo-capacity.md
+          - "OAM Myths and Facts": blog/structured-waves/oam-myths.md
       - Sensing:
           - blog/sensing/index.md
           - "What a Radar Measures": blog/sensing/radar-introduction.md

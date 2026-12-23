@@ -5,7 +5,7 @@ with equations, figures and, where they help, interactive animations. The catego
 one another, but each post states what it assumes, so you can also jump straight to the topic you need.
 
 !!! tip "Suggested reading order"
-    **Introduction → Electromagnetics → Communication → ISAC → Sensing → Localization → Imaging.**
+    **Introduction → Electromagnetics → Communication → ISAC → Structured Waves → Sensing → Localization → Imaging.**
     The Introduction gives the notation used throughout the site (array geometry, response vectors).
 
 ## Categories
@@ -35,6 +35,12 @@ one another, but each post states what it assumes, so you can also jump straight
     ---
 
     Integrated sensing and communication: levels of integration, link budgets, time scales, architectures, and radar and communication side by side.
+
+-   :material-rotate-orbit:{ .lg .middle } **[Structured Waves](structured-waves/index.md)**
+
+    ---
+
+    Bessel beams that do not spread, Airy beams that bend, and orbital angular momentum: is OAM anything more than MIMO?
 
 -   :material-radar:{ .lg .middle } **[Sensing](sensing/index.md)**
 
@@ -149,6 +155,16 @@ one another, but each post states what it assumes, so you can also jump straight
 | [Duty Cycle and Full Duplex: Listening While Transmitting](isac/full-duplex-duty-cycle.md) | ISAC | <span class="nf-status ready">published</span> |
 | [How Each Helps the Other: Sensing-Assisted Communication and Beyond](isac/sensing-assisted-communication.md) | ISAC | <span class="nf-status ready">published</span> |
 | [Radar Versus Communication: 24 Ideas on Convergence, Divergence and Synergy](isac/radar-vs-comm-ideas.md) | ISAC | <span class="nf-status ready">published</span> |
+| [Beyond the Gaussian Beam: Bessel and Airy Beams at a Glance](structured-waves/structured-beams.md) | Structured Waves | <span class="nf-status ready">published</span> |
+| [Bessel Beams: A Core That Does Not Spread](structured-waves/bessel-beams.md) | Structured Waves | <span class="nf-status ready">published</span> |
+| [Self-Healing: Beams That Reform Behind Obstacles](structured-waves/self-healing-beams.md) | Structured Waves | <span class="nf-status ready">published</span> |
+| [Airy Beams: Bending Without Steering](structured-waves/airy-beams.md) | Structured Waves | <span class="nf-status ready">published</span> |
+| [Focusing, Bessel and Airy Beams from One Array](structured-waves/array-beam-shaping.md) | Structured Waves | <span class="nf-status ready">published</span> |
+| [OAM: Helical Wavefronts and Topological Charge](structured-waves/oam-basics.md) | Structured Waves | <span class="nf-status ready">published</span> |
+| [Why OAM Modes Fade With Distance](structured-waves/oam-divergence.md) | Structured Waves | <span class="nf-status ready">published</span> |
+| [OAM Is a Special Case of MIMO](structured-waves/oam-is-mimo.md) | Structured Waves | <span class="nf-status ready">published</span> |
+| [OAM Versus MIMO: Capacity, Distance and Alignment](structured-waves/oam-vs-mimo-capacity.md) | Structured Waves | <span class="nf-status ready">published</span> |
+| [OAM Myths and Facts](structured-waves/oam-myths.md) | Structured Waves | <span class="nf-status ready">published</span> |
 | [What a Radar Measures](sensing/radar-introduction.md) | Sensing | <span class="nf-status ready">published</span> |
 | [The Radar Chain, End to End](sensing/radar-block-diagram.md) | Sensing | <span class="nf-status ready">published</span> |
 | [The Radar Range Equation](sensing/radar-range-equation.md) | Sensing | <span class="nf-status ready">published</span> |
