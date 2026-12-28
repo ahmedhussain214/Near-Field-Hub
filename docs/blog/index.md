@@ -167,6 +167,7 @@ one another, but each post states what it assumes, so you can also jump straight
 | [Duty Cycle and Full Duplex: Listening While Transmitting](isac/full-duplex-duty-cycle.md) | ISAC | <span class="nf-status ready">published</span> |
 | [How Each Helps the Other: Sensing-Assisted Communication and Beyond](isac/sensing-assisted-communication.md) | ISAC | <span class="nf-status ready">published</span> |
 | [Radar Versus Communication: 24 Ideas on Convergence, Divergence and Synergy](isac/radar-vs-comm-ideas.md) | ISAC | <span class="nf-status ready">published</span> |
+| [STAP Lab Simulator: Finding Slow Humans Next to Clutter with a 28 GHz Base-Station Radar](isac/stap-lab-simulator.md) | ISAC | <span class="nf-status ready">published</span> |
 | [Beyond the Gaussian Beam: Bessel and Airy Beams at a Glance](structured-waves/structured-beams.md) | Structured Waves | <span class="nf-status ready">published</span> |
 | [Bessel Beams: A Core That Does Not Spread](structured-waves/bessel-beams.md) | Structured Waves | <span class="nf-status ready">published</span> |
 | [Self-Healing: Beams That Reform Behind Obstacles](structured-waves/self-healing-beams.md) | Structured Waves | <span class="nf-status ready">published</span> |

@@ -65,6 +65,7 @@ extra_javascript:
   - javascripts/nf-waves.js
   - javascripts/nf-tac.js
   - javascripts/nf-air.js
+  - javascripts/nf-stap.js
 
 markdown_extensions:
   - abbr
@@ -202,6 +203,7 @@ nav:
           - "Duty Cycle and Full Duplex: Listening While Transmitting": blog/isac/full-duplex-duty-cycle.md
           - "How Each Helps the Other: Sensing-Assisted Communication and Beyond": blog/isac/sensing-assisted-communication.md
           - "Radar Versus Communication: 24 Ideas on Convergence, Divergence and Synergy": blog/isac/radar-vs-comm-ideas.md
+          - "STAP Lab Simulator: Slow Humans Next to Clutter at 28 GHz": blog/isac/stap-lab-simulator.md
       - Structured Waves:
           - blog/structured-waves/index.md
           - "Beyond the Gaussian Beam: Bessel and Airy Beams at a Glance": blog/structured-waves/structured-beams.md

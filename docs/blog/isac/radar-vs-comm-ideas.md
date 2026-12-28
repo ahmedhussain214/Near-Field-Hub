@@ -74,4 +74,4 @@ Radar and communication are two readings of the same physics, so every compariso
 
 ---
 
-:octicons-arrow-left-24: [How Each Helps the Other: Sensing-Assisted Communication and Beyond](sensing-assisted-communication.md)
+:octicons-arrow-left-24: [How Each Helps the Other: Sensing-Assisted Communication and Beyond](sensing-assisted-communication.md) &nbsp; · &nbsp; [STAP Lab Simulator](stap-lab-simulator.md) :octicons-arrow-right-24:

@@ -29,4 +29,10 @@ helps the other, and where they trade off. Every post has an interactive demo; t
 | 5 | [How Each Helps the Other: Sensing-Assisted Communication and Beyond](sensing-assisted-communication.md) | <span class="nf-status ready">published</span> |
 | 6 | [Radar Versus Communication: 24 Ideas on Convergence, Divergence and Synergy](radar-vs-comm-ideas.md) | <span class="nf-status ready">published</span> |
 
+**Part 3: Sensing lab**
+
+| # | Post | Status |
+|---|---|---|
+| 1 | [STAP Lab Simulator: Finding Slow Humans Next to Clutter with a 28 GHz Base-Station Radar](stap-lab-simulator.md) | <span class="nf-status ready">published</span> |
+
 [:octicons-arrow-left-24: All categories](../index.md)

@@ -81,6 +81,10 @@ few Doppler bins), and others. They lose little performance for a large drop in 
     $e^{j2\pi(f_0 - f_k)m}$ on pulse $m$, where $f_k$ is the mainbeam clutter Doppler of training cell $k$ and $f_0$
     that of the test cell.
 
+!!! info "Lab simulator"
+    The [STAP Lab Simulator](../isac/stap-lab-simulator.md) applies these ideas to a fixed 28 GHz base-station radar indoors, with
+    the full hardware chain, clutter-spread factors, MTI versus STAP and downloadable datasets.
+
 ## Further reading
 
 - J. Ward, "Space-time adaptive processing for airborne radar," MIT Lincoln Laboratory, Tech. Rep. 1015, 1994.
