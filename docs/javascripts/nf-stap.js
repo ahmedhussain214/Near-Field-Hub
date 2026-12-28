@@ -104,7 +104,7 @@
         { id: "plant1", kind: "plant", x: -1.0, y: 3.4, rcs: -6, on: 1 },
         { id: "plant2", kind: "plant", x: 1.6, y: 4.3, rcs: -6, on: 1 },
         { id: "cab", kind: "cabinet", x: 2.3, y: 5.3, rcs: 5, on: 1 },
-        { id: "human", kind: "human", x: 0.9, y: 3.3, rcs: -3, v: 0.06, md: 1, on: 1 },
+        { id: "human", kind: "human", x: 0.9, y: 3.3, rcs: -3, v: 0.03, md: 1, on: 1 },
         { id: "drone", kind: "drone", x: -0.6, y: 2.2, rcs: -18, v: 0.15, md: 0, on: 1 }
       ],
       tgt: "human", seed: 7, cpi: 0, tab: "cube", ch: 0
@@ -435,8 +435,9 @@
       out.mismatch = dB((sr * sr + si * si) / (na * nb)); }
 
     // ---------- training data for the adaptive post-Doppler (extended factored, 3 Doppler bins x K) processor
-    const nTr = st.train === "cpi" ? st.ntrain : 0, past = [];
-    for (let m = 0; m < nTr; m++) past.push(dopplerBank(G, genCube(st, G, scene, H, st.seed * 31 + 50000 + m * 13 + st.cpi * 977, false), winD));
+    const nTr = st.train === "cpi" ? st.ntrain : 0, past = [], pastCubes = [];
+    const nCm = Math.max(nTr, 24);   // clutter-free past CPIs (also used for the clutter-map CFAR of the FFT/MTI detectors)
+    for (let m = 0; m < nCm; m++) { const cb = genCube(st, G, scene, H, st.seed * 31 + 50000 + m * 13 + st.cpi * 977, false); pastCubes.push(cb); if (m < nTr) past.push(dopplerBank(G, cb, winD)); }
     const Zc = dopplerBank(G, cube, winD);
     const J = 3, nr = K * J, ld = st.load > -30 ? lin(st.load) * winD.reduce((s, w) => s + w * w, 0) : 0;
     const zVec = (Z, d, l) => {   // reduced snapshot at Doppler bin d, range l
@@ -568,22 +569,32 @@
     out.ad = { ths, va, ADs, ADw, NA, NVa };
 
     // ---------- range-Doppler maps: conventional (beam + FFT), MTI + FFT, and adaptive post-Doppler STAP (AMF statistic)
-    const L = G.L, RDc = new Float64Array(N * L), RDm = new Float64Array(N * L), RDs = new Float64Array(N * L);
+    const L = G.L;
     const nb = aNom.gr.reduce((s, x, k) => s + x * x + aNom.gi[k] ** 2, 0);
-    { const re = new Float64Array(N), im = new Float64Array(N), re2 = new Float64Array(N), im2 = new Float64Array(N);
-      let wm2 = 0; for (let m = 0; m < N - no; m++) wm2 += winM[m] ** 2;
-      const g2 = taps.reduce((s, h) => s + h * h, 0);
+    let wm2 = 0; for (let m = 0; m < N - no; m++) wm2 += winM[m] ** 2;
+    const g2 = taps.reduce((s, h) => s + h * h, 0);
+    // beam + Doppler FFT and beam + MTI + Doppler FFT maps of one cube (power re thermal noise)
+    const fftMaps = X => {
+      const Pc = new Float64Array(N * L), Pm = new Float64Array(N * L);
+      const re = new Float64Array(N), im = new Float64Array(N), re2 = new Float64Array(N), im2 = new Float64Array(N), yr = new Float64Array(N), yi = new Float64Array(N);
       for (let l = 0; l < L; l++) {
-        const yr = new Float64Array(N), yi = new Float64Array(N);
-        for (let n = 0; n < N; n++) for (let k = 0; k < K; k++) { const q = (k * N + n) * L + l; yr[n] += aNom.gr[k] * cube.Xr[q] + aNom.gi[k] * cube.Xi[q]; yi[n] += aNom.gr[k] * cube.Xi[q] - aNom.gi[k] * cube.Xr[q]; }
+        yr.fill(0); yi.fill(0);
+        for (let n = 0; n < N; n++) for (let k = 0; k < K; k++) { const q = (k * N + n) * L + l; yr[n] += aNom.gr[k] * X.Xr[q] + aNom.gi[k] * X.Xi[q]; yi[n] += aNom.gr[k] * X.Xi[q] - aNom.gi[k] * X.Xr[q]; }
         for (let n = 0; n < N; n++) { re[n] = yr[n] * winD[n]; im[n] = yi[n] * winD[n]; }
         re2.fill(0); im2.fill(0);
         for (let m = 0; m < N - no; m++) { let a = 0, b = 0; taps.forEach((h, j) => { a += h * yr[m + no - j]; b += h * yi[m + no - j]; }); re2[m] = a * winM[m]; im2[m] = b * winM[m]; }
         fft(re, im, false); fft(re2, im2, false);
         for (let d = 0; d < N; d++) { const dd = (d + N / 2) % N;   // fftshift: row 0 = most negative velocity
-          RDc[dd * L + l] = (re[d] ** 2 + im[d] ** 2) / (nb * w2); RDm[dd * L + l] = (re2[d] ** 2 + im2[d] ** 2) / (nb * wm2 * g2); }
+          Pc[dd * L + l] = (re[d] ** 2 + im[d] ** 2) / (nb * w2); Pm[dd * L + l] = (re2[d] ** 2 + im2[d] ** 2) / (nb * wm2 * g2); }
       }
-    }
+      return [Pc, Pm];
+    };
+    const [RDc, RDm] = fftMaps(cube), RDs = new Float64Array(N * L);
+    // clutter-map CFAR for the FFT and MTI detectors: divide each cell by its mean power over the clutter-only past CPIs,
+    // so that all three detectors are judged by the same statistic (output power over interference-plus-noise in that cell)
+    const Mc = new Float64Array(N * L), Mm = new Float64Array(N * L);
+    for (const cb of pastCubes) { const [a, b] = fftMaps(cb); for (let i = 0; i < N * L; i++) { Mc[i] += a[i] / nCm; Mm[i] += b[i] / nCm; } }
+    const RDcN = RDc.map((x, i) => x / Math.max(Mc[i], 1e-30)), RDmN = RDm.map((x, i) => x / Math.max(Mm[i], 1e-30));
     for (let d = 0; d < N; d++) {
       const fd = (d / N) / T;
       const sr = new Float64Array(nr), si = new Float64Array(nr), fr = [];
@@ -598,7 +609,7 @@
         RDs[((d + N / 2) % N) * L + l] = (nr2 * nr2 + ni2 * ni2) / Math.max(den, 1e-30);
       }
     }
-    out.rd = { RDc, RDm, RDs };
+    out.rd = { RDc, RDm, RDs, RDcN, RDmN, Mm };
     return out;
   }
 
@@ -1030,7 +1041,7 @@
       const n1 = rdMap(c, T, RDc, { x: 60, y: 40, w: 320, h: 370 }, 0, hi, "Beam + Doppler FFT (no clutter filter)", thr);
       const n2 = rdMap(c, T, RDm, { x: 460, y: 40, w: 320, h: 370 }, 0, hi, (st.mti > 1 ? st.mti + "-pulse MTI" : "no MTI") + " + Doppler FFT", thr);
       cbar(c, T, 600, 458, 160, 0, hi, "re noise");
-      txt(c, T, `cells above ${fmtv(thr, 1)} dB: ${n1} (FFT) · ${n2} (MTI) · red ring = true target · beam steered to the target`, 60, 474, "left", T.muted, "9.5px Inter, sans-serif");
+      txt(c, T, `cells above ${fmtv(thr, 1)} dB: ${n1} (FFT) · ${n2} (MTI) · red ring = true target · colour = power over thermal noise, not detectability (tab 5 compares detectors fairly)`, 60, 474, "left", T.muted, "9.5px Inter, sans-serif");
     }
     const PCOL = T => ({ conv: T.muted, mti: T.amber, efa: T.acc, opt: T.E });
     function tabMDV(c, T) {
@@ -1049,7 +1060,7 @@
       const Yr = R2.y + R2.h - (st.req - ymin) / (ymax - ymin) * R2.h; hline(c, R2, Yr, T.H, [5, 3], 1.2);
       txt(c, T, "required " + fmtv(st.req, 1) + " dB", R2.x + 4, Yr - 4, "left", T.H, "9px Inter, sans-serif");
       if (out.tgo) { const X = R2.x + (out.tgo.v + vm) / (2 * vm) * R2.w; vline(c, R2, X, T.H, [2, 3], 1); }
-      legend(c, T, R2.x + R2.w / 2 - 120, R2.y + 16, [[col.conv, "beam + Doppler FFT · MDV " + fmtv(out.mdv.conv, 2) + " m/s", "line"], [col.mti, "MTI + FFT · MDV " + fmtv(out.mdv.mti, 2) + " m/s", "line"], [col.efa, "adaptive STAP (3 bins × 4 ch) · MDV " + fmtv(out.mdv.efa, 2) + " m/s", "line"], [col.opt, "optimum STAP · MDV " + fmtv(out.mdv.opt, 2) + " m/s", "line"]]);
+      legend(c, T, R2.x + R2.w - 250, R2.y + R2.h - 64, [[col.conv, "beam + Doppler FFT · MDV " + fmtv(out.mdv.conv, 2) + " m/s", "line"], [col.mti, "MTI + FFT · MDV " + fmtv(out.mdv.mti, 2) + " m/s", "line"], [col.efa, "adaptive STAP (3 bins × 4 ch) · MDV " + fmtv(out.mdv.efa, 2) + " m/s", "line"], [col.opt, "optimum STAP · MDV " + fmtv(out.mdv.opt, 2) + " m/s", "line"]]);
       txt(c, T, "MDV = smallest |v| above which the output SINR stays above the requirement (– = never)", R2.x, 474, "left", T.muted, "9.5px Inter, sans-serif");
     }
     function tabAD(c, T) {
@@ -1075,13 +1086,32 @@
       txt(c, T, "red ring = target · red ticks = grating-lobe (ambiguous) directions of the 4-subarray array", 60, 474, "left", T.muted, "9.5px Inter, sans-serif");
     }
     function tabDet(c, T) {
-      const { RDm, RDs } = out.rd; const thr = st.req;
-      let hi = 0; RDs.forEach(x => hi = Math.max(hi, x)); hi = Math.max(20, dB(hi));
-      let hm = 0; RDm.forEach(x => hm = Math.max(hm, x)); hm = Math.max(20, dB(hm));
-      const n1 = rdMap(c, T, RDm, { x: 60, y: 40, w: 320, h: 370 }, 0, hm, "MTI + FFT (power re noise)", thr);
-      const n2 = rdMap(c, T, RDs, { x: 460, y: 40, w: 320, h: 370 }, 0, hi, "Adaptive post-Doppler STAP (AMF statistic)", thr);
-      cbar(c, T, 600, 458, 160, 0, hi);
-      txt(c, T, `threshold ${fmtv(thr, 1)} dB · detections: ${n1} (MTI) · ${n2} (STAP) · training: ${st.train === "cpi" ? out.nTrain + " past CPIs" : out.nTrain + " range bins"} for 12 adaptive weights`, 60, 474, "left", T.muted, "9.5px Inter, sans-serif");
+      // all three detectors judged by the same statistic: output power over the interference-plus-noise power of that cell
+      // (clutter-map CFAR from the clutter-only past CPIs for FFT and MTI, the AMF statistic for adaptive STAP)
+      const G = out.G, N = G.N, L = G.L, { RDcN, RDmN, RDs } = out.rd, thr = st.req, col = PCOL(T);
+      let hi = 0; for (const A of [RDmN, RDs]) A.forEach(x => hi = Math.max(hi, x)); hi = Math.max(thr + 10, Math.min(70, dB(hi)));
+      const R1 = { x: 60, y: 34, w: 320, h: 250 }, R2 = { x: 460, y: 34, w: 320, h: 250 };
+      const n1 = rdMap(c, T, RDmN, R1, 0, hi, "MTI + FFT, clutter-map CFAR (dB over interference)", thr);
+      const n2 = rdMap(c, T, RDs, R2, 0, hi, "Adaptive post-Doppler STAP, AMF (dB over interference)", thr);
+      // velocity cut at the target range bin
+      const l0 = out.lt, R3 = { x: 64, y: 334, w: 560, h: 92 }, vv = [], cut = A => { const y = []; for (let r = 0; r < N; r++) y.push(Math.max(-10, dB(A[r * L + l0]))); return y; };
+      for (let r = 0; r < N; r++) vv.push((r - N / 2) / N / st.pri * G.lam / 2);
+      const s3 = [cut(RDcN), cut(RDmN), cut(RDs)], ymax = Math.ceil((Math.max(thr + 5, ...s3[2], ...s3[1]) + 5) / 10) * 10;
+      title(c, T, "At the person's range bin (" + fmtv(l0 * G.rres, 1) + " m): output over interference-plus-noise", R3.x, R3.y - 10);
+      axes(c, T, R3, -G.vmax, G.vmax, -10, ymax, "radial velocity (m/s)", "dB", { nx: 8, ny: 4 });
+      plotLines(c, R3, vv, [{ y: s3[0], c: col.conv, w: 1.2 }, { y: s3[1], c: col.mti, w: 1.6 }, { y: s3[2], c: col.efa, w: 1.8 }], -G.vmax, G.vmax, -10, ymax);
+      const Yt = R3.y + R3.h - (thr + 10) / (ymax + 10) * R3.h; hline(c, R3, Yt, T.H, [5, 3], 1.2);
+      if (out.tgo) vline(c, R3, R3.x + (out.tgo.v + G.vmax) / (2 * G.vmax) * R3.w, T.H, [2, 3], 1);
+      // readout: the cell of the person (its range bin and Doppler bin)
+      const rows = [["beam + Doppler FFT", RDcN, col.conv], ["MTI + FFT", RDmN, col.mti], ["adaptive STAP", RDs, col.efa]];
+      let y = R3.y + 12; txt(c, T, out.tgo ? "the person (" + fmtv(out.tgo.v, 2) + " m/s):" : "no target selected", 640, y + 8, "left", T.H, "600 10.5px Inter, sans-serif");
+      if (out.tgo) { const fb = Math.round(out.tgo.v * 2 / G.lam * st.pri * N), tb = ((fb % N) + N) % N, rb = (tb + N / 2) % N;
+        rows.forEach(([nm, A, cc], i) => { const m = dB(A[rb * L + l0]);
+          const ok = m >= thr; c.fillStyle = cc; c.fillRect(640, y + 22 + i * 30, 10, 3);
+          txt(c, T, nm, 656, y + 26 + i * 30, "left", T.fg, "10px Inter, sans-serif");
+          txt(c, T, fmtv(m, 1) + " dB · " + (ok ? "detected" : "missed"), 656, y + 39 + i * 30, "left", ok ? T.acc : T.H, "600 10px Inter, sans-serif"); }); }
+      cbar(c, T, 640, 330, 130, 0, hi, "");
+      txt(c, T, `threshold ${fmtv(thr, 1)} dB (red dashes) · cells above it: ${n1} (MTI) · ${n2} (STAP) · training: ${st.train === "cpi" ? out.nTrain + " past CPIs" : out.nTrain + " range bins"} · a strong mover also lights up its own range and Doppler sidelobes`, 60, 474, "left", T.muted, "9.5px Inter, sans-serif");
     }
     function tabBudget(c, T) {
       const G = out.G, rows = [];

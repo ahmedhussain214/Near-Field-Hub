@@ -47,26 +47,32 @@ the results side by side.
 
 <div class="nf-demo" data-demo="s-stap"></div>
 
-**Things to try** (default numbers: person at 3.4 m, 13°, moving towards the radar at 0.06 m/s; plant in the same 1.87 m range bin at −19°):
+**Things to try** (default numbers: person at 3.4 m, 13°, swaying towards the radar at 0.03 m/s; plant in the same 1.87 m range bin at −19°):
 
-- **Tab 3 at the defaults.** The required output SINR is 13 dB. Beam + Doppler FFT gives **6.8 dB**, MTI + FFT **12.6 dB**: both
-  miss the person. Adaptive post-Doppler STAP gives **37.6 dB** and the clairvoyant optimum **51.5 dB**. The MDV is about
+- **Tab 3 at the defaults.** The required output SINR is 13 dB. Beam + Doppler FFT gives **6.2 dB**, MTI + FFT **6.5 dB**: both
+  miss the person. Adaptive post-Doppler STAP gives **37.7 dB** and the clairvoyant optimum **50.8 dB**. The MDV is about
   **0.20 m/s** for the FFT and **0.08 m/s** for MTI; for STAP the person is separated by angle alone, so even zero Doppler would be
   detectable.
+- **Tab 5 at the defaults.** All three detectors are judged by the same statistic: output power over the interference-plus-noise
+  power of that cell. For the FFT and MTI that power comes from a clutter map (the same cell averaged over clutter-only past CPIs);
+  for STAP it is the adaptive matched filter (AMF). The person stands out by about **50 dB** after STAP, while after MTI it sits
+  near the threshold, at about the same level as the clutter left over at zero Doppler. The person's arms and legs move faster than
+  the torso, so MTI sometimes catches them: press **New realisation** a few times to see MTI flicker between detected and missed
+  while STAP stays about 35 dB above the threshold. At 0.06 m/s MTI reaches 12.6 dB and is still marginal.
 - **Human speed 0.3 m/s.** Now MTI works too (**31 dB**): STAP matters for the *slow* movers, which is exactly the case MTI cannot
   handle.
 - **Plant sway spread 15 cm/s** (a strong fan). The clutter spectrum widens and the MTI MDV grows from 0.08 to **0.12 m/s**.
 - **128 pulses per CPI.** Finer Doppler resolution helps every processor: FFT MDV **0.10 m/s**, MTI **0.05 m/s**.
 - **Synchronisation: no shared reference.** A ±0.1 ppm reference error is up to ±2.8 kHz at 28 GHz, more than the 2 kHz PRF: every
   channel drifts differently, clutter smears over all Doppler bins and the MDV of FFT, MTI and adaptive STAP jumps to **1.2–1.4 m/s**.
-- **Channel calibration off.** Random synthesiser phases on the four Rx arrays: the conventional beam loses gain (**4.4 dB** at
+- **Channel calibration off.** Random synthesiser phases on the four Rx arrays: the conventional beam loses gain (**3.8 dB** at
   the person's speed). Adaptive STAP is less affected here because it learns the clutter from data, but its target steering vector
   is still wrong; calibration is not optional.
 - **STAP training: neighbouring range bins.** Indoors there are only 21 other bins, and each holds different clutter (wall, plant,
-  leakage) or the target itself. The adaptive STAP SINR drops from 37.6 to **4.9 dB**. Training on **past CPIs at the same range
+  leakage) or the target itself. The adaptive STAP SINR drops from 37.7 to **2.5 dB**. Training on **past CPIs at the same range
   bin** works far better for a fixed base station, because its clutter is stationary in time, not homogeneous in range.
 - **Rx array spacing 2.2 cm** (arrays touching) **with the person dragged next to a plant** (same angle): the adaptive SINR falls
-  to **17 dB**. When target and clutter share range, angle *and* Doppler, nothing separates them.
+  to **22 dB**. When target and clutter share range, angle *and* Doppler, nothing separates them.
 - **Steering model: far field.** The four arrays span 32 cm, so the Fraunhofer distance is about 19 m and the whole room is in the
   radiating near field. Plane-wave steering loses **3.4 dB** on the person at 3.4 m.
 - **Tab 4.** The clutter angle–Doppler spectrum is spread over all angles: the side walls surround the radar, and with four
@@ -160,6 +166,9 @@ phase states that must be calibrated at every start-up or retune.
   only a few dozen training snapshots, against the 500 or so that full 256-weight STAP would need by the Reed–Mallett–Brennan rule.
 - **MDV:** the smallest radial speed beyond which the output SINR stays above the required value (13 dB corresponds to roughly
   P<sub>d</sub> = 0.9 at P<sub>fa</sub> = 10⁻⁶ for a steady target).
+- **Detection maps (tab 5):** comparing a thermal-noise-normalised MTI map with the AMF statistic would be unfair: a strong person
+  looks bright after MTI even when it barely clears the clutter left in its cell. So the FFT and MTI outputs are divided, cell by
+  cell, by their mean power over clutter-only past CPIs (a clutter-map CFAR), which is the same quantity the AMF reports for STAP.
 
 ??? note "The maths: data model, covariance and SINR"
     For channel k, symbol n and range bin l, each scatterer p contributes
