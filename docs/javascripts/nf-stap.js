@@ -478,8 +478,9 @@
           wr[k * N + n] = aNom.gr[k] * sr - aNom.gi[k] * si; wi[k * N + n] = aNom.gr[k] * si + aNom.gi[k] * sr;
         }
         sinr.mti.push(evalW(wr, wi)); }
-      // optimum full-DOF STAP with the clairvoyant covariance
-      { const [sr, si] = stVec(G, aNom, null, f, T); const [wr, wi] = cholSolve(Cr, sr, si); sinr.opt.push(evalW(wr, wi)); }
+      // optimum full-DOF STAP: clairvoyant covariance AND the true target signature (calibration errors, near field, CFO),
+      // w = R^-1 s_true, so its SINR = at2 * s^H R^-1 s is an upper bound for every linear processor on the same data
+      { const [wr, wi] = cholSolve(Cr, str, sti); sinr.opt.push(evalW(wr, wi)); }
       // adaptive extended-factored post-Doppler STAP (3 bins x K channels)
       { const d0 = wrapBin(Math.round(f * T * N), N);
         if (!effCache[d0]) effCache[d0] = covEst(d0, lt);

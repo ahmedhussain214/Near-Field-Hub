@@ -50,7 +50,7 @@ the results side by side.
 **Things to try** (default numbers: person at 3.4 m, 13°, swaying towards the radar at 0.03 m/s; plant in the same 1.87 m range bin at −19°):
 
 - **Tab 3 at the defaults.** The required output SINR is 13 dB. Beam + Doppler FFT gives **6.2 dB**, MTI + FFT **6.5 dB**: both
-  miss the person. Adaptive post-Doppler STAP gives **37.7 dB** and the clairvoyant optimum **50.8 dB**. The MDV is about
+  miss the person. Adaptive post-Doppler STAP gives **37.7 dB** and the clairvoyant optimum **50.9 dB**. The MDV is about
   **0.20 m/s** for the FFT and **0.08 m/s** for MTI; for STAP the person is separated by angle alone, so even zero Doppler would be
   detectable.
 - **Tab 5 at the defaults.** All three detectors are judged by the same statistic: output power over the interference-plus-noise
@@ -160,7 +160,10 @@ phase states that must be calibrated at every start-up or retune.
   the N symbols.
 - **MTI + FFT:** a 2- or 3-pulse canceller before the FFT.
 - **Optimum STAP:** w = R⁻¹s with the exact clutter-plus-noise covariance R of the target's range bin (KN × KN, 256 × 256 at the
-  defaults). It is the bound that no processor can beat.
+  defaults) *and* the exact target signature s, including the calibration errors, the near-field response and any frequency
+  offsets. It is the bound that no processor can beat. (With the nominal steering vector instead, the deep adaptive nulls can
+  partly cancel a mismatched target, and the "optimum" curve could fall below the conventional beam; the other processors use the
+  nominal vector, as a real receiver must.)
 - **Adaptive post-Doppler STAP (extended factored):** three adjacent Doppler bins × four channels = 12 adaptive weights, covariance
   estimated from training snapshots with optional diagonal loading. This is a practical processor: with only 12 weights it needs
   only a few dozen training snapshots, against the 500 or so that full 256-weight STAP would need by the Reed–Mallett–Brennan rule.
@@ -217,7 +220,7 @@ speed are random, with most speeds below 0.5 m/s. In Python: `d = numpy.load("st
 **Limits of the simulator.** It is a 2-D top view with point scatterers and diffuse walls: there is no specular reflection or
 multipath between objects, no elevation, no ADC quantisation or dynamic-range limit, no range sidelobes from random OFDM data
 (the transmitted symbols are divided out ideally), and the phase noise is white from symbol to symbol (a good model inside a PLL loop
-bandwidth). Human and drone micro-Doppler are crude. The optimum STAP curve assumes perfect knowledge of the clutter covariance,
+bandwidth). Human and drone micro-Doppler are crude. The optimum STAP curve assumes perfect knowledge of the clutter covariance and of the target's signature,
 so it is a bound.
 
 **Related:** [Space–Time Adaptive Processing (STAP)](../sensing/stap.md) · [Clutter and MTI Filtering](../sensing/clutter-and-mti.md) ·
