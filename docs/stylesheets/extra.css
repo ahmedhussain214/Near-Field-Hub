@@ -45,6 +45,10 @@
 .nf-readout { font-size: .72rem; margin-top: .5rem; line-height: 1.6; }
 .nf-caption { font-size: .66rem; opacity: .75; margin-top: .3rem; }
 .nf-btn { font-size: .66rem !important; padding: .3em 1em !important; margin: 0 !important; }
+/* demo buttons: readable in both light and dark (slate) schemes */
+.md-typeset .md-button.nf-btn:not(.md-button--primary) { color: var(--md-default-fg-color); border-color: var(--md-default-fg-color--lighter); }
+.md-typeset .md-button.nf-btn:not(.md-button--primary):hover { color: var(--md-accent-fg-color); border-color: var(--md-accent-fg-color); }
+.md-typeset .md-button.nf-btn:disabled { opacity: .45; cursor: wait; }
 .nf-badge { padding: 1px 8px; border-radius: 10px; font-weight: 600; color: #fff; }
 .nf-nf { background: #1f4a78; }
 .nf-ff { background: #009688; }
