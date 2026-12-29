@@ -731,6 +731,7 @@
 .nf-stap.nf-stap-full{position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--md-default-bg-color);padding:.8rem 1.2rem;margin:0;border-radius:0;max-width:none}
 .nf-stap.nf-stap-full .nf-stap-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
 .nf-stap.nf-stap-full .nf-stap-right{position:sticky;top:0}
+.nf-stap:fullscreen{background:var(--md-default-bg-color,#fff);overflow:auto}
 `;
 
   // ------------------------------------------------------------------ the simulator
@@ -742,7 +743,15 @@
     const [cHW, xHW] = mk(800, 300), [cSc, xSc] = mk(800, 430), [cRs, xRs] = mk(800, 480);
     const status = el("span", { class: "nf-stap-status" }, ["ready"]);
     const readout = el("div", { class: "nf-readout" }), budgetOut = el("div", { class: "nf-readout" });
-    const full = NFC.button("⛶ Full screen", () => { root.classList.toggle("nf-stap-full"); full.textContent = root.classList.contains("nf-stap-full") ? "✕ Exit full screen" : "⛶ Full screen"; drawAll(); });
+    // full screen: the browser's own full-screen mode when allowed (hides tabs and toolbars), otherwise a page-filling overlay
+    const setFull = on => { root.classList.toggle("nf-stap-full", on); full.textContent = on ? "✕ Exit full screen (Esc)" : "⛶ Full screen"; drawAll(); };
+    const full = NFC.button("⛶ Full screen", () => {
+      const on = !root.classList.contains("nf-stap-full");
+      if (on) { setFull(true); try { const p = root.requestFullscreen && root.requestFullscreen({ navigationUI: "hide" }); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+      else { if (document.fullscreenElement === root) { try { document.exitFullscreen(); } catch (e) {} } setFull(false); }
+    });
+    document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && root.classList.contains("nf-stap-full")) setFull(false); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && root.classList.contains("nf-stap-full") && !document.fullscreenElement) setFull(false); });
     const reseed = NFC.button("New realisation", () => { st.cpi++; schedule(); });
     const reset = NFC.button("Reset", () => { Object.assign(st, defaults()); rebuildControls(); schedule(); });
     const dl = NFC.button("Download cube (.zip)", () => {

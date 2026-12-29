@@ -42,8 +42,9 @@ clutter sources that share the target's range cell and Doppler region, while kee
 ## 2. The simulator
 
 Everything below is computed in your browser. Drag the person, the drone, the plants or the cabinet in the room; change the hardware,
-the synchronisation, the clutter spread and the processing; the results update in about a second. **Full screen** puts the setup and
-the results side by side.
+the synchronisation, the clutter spread and the processing; the results update in about a second. **Full screen** fills the whole screen
+with the setup on the left and the results on the right; the results stay in view while you scroll through the controls, and Esc
+leaves full screen.
 
 <div class="nf-demo" data-demo="s-stap"></div>
 
